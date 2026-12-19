@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#111418">
+<title>אימונים</title>
+<style>
+  :root { --bg:#111418; --card:#1a1f25; --line:#2a313a; --text:#e8ecf0; --dim:#8b95a1; --accent:#4fb3ff; --ok:#46c77a; --bad:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+         padding: env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 20px); }
+  h1 { font-size:20px; margin:18px 0 4px; }
+  h2 { font-size:15px; color:var(--dim); font-weight:600; margin:22px 0 8px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .muted { color:var(--dim); font-size:13px; }
+  .num { font-variant-numeric: tabular-nums; direction:ltr; unicode-bidi:isolate; }
+  #lock { max-width:360px; margin:18vh auto 0; text-align:center; }
+  #lock input { width:100%; font-size:17px; padding:12px; border-radius:10px; border:1px solid var(--line); background:#0c0f12; color:var(--text); margin:14px 0 8px; direction:ltr; }
+  #lock label { display:flex; gap:8px; align-items:center; justify-content:center; color:var(--dim); font-size:14px; }
+  button { font:inherit; padding:11px 18px; border-radius:10px; border:0; background:var(--accent); color:#04121f; font-weight:600; width:100%; margin-top:12px; }
+  #err { color:var(--bad); min-height:20px; margin-top:10px; font-size:14px; }
+  .tiles { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px; text-align:center; }
+  .tile b { display:block; font-size:22px; font-weight:650; }
+  .tile span { color:var(--dim); font-size:12px; }
+  .act { display:flex; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); }
+  .act:last-child { border-bottom:0; }
+  .act .l { min-width:0; }
+  .act .name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .act .r { text-align:left; white-space:nowrap; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-inline-end:6px; }
+  .hidden { display:none; }
+  .top { display:flex; justify-content:space-between; align-items:baseline; }
+  .link { background:none; color:var(--dim); width:auto; padding:0; margin:0; font-weight:400; font-size:13px; text-decoration:underline; }
+</style>
+</head>
+<body>
+
+<div id="lock">
+  <h1>אימונים</h1>
+  <div class="muted">הנתונים מוצפנים. הסיסמה לא נשלחת לשום מקום.</div>
+  <form id="lockForm">
+    <input id="pw" type="password" autocomplete="current-password" placeholder="סיסמה" required>
+    <label><input id="remember" type="checkbox" checked> לזכור במכשיר הזה</label>
+    <button type="submit" id="unlockBtn">פתיחה</button>
+  </form>
+  <div id="err"></div>
+</div>
+
+<div id="app" class="hidden">
+  <div class="top"><h1>סקירה</h1><button class="link" id="lockBtn">נעילה</button></div>
+  <div id="status" class="muted"></div>
+
+  <h2>היום</h2>
+  <div class="tiles" id="tiles"></div>
+
+  <h2>אימונים אחרונים</h2>
+  <div class="card" id="acts"></div>
+</div>
+
+<script>
+"use strict";
+// Must match sync/intervals_sync.py FIELDS
+const FIELDS = ["start","sport","virtual","cat","name","min","km","elev","load","hr","pace","np","if","ef","dec","temp","z12","eftp","gap"];
+const SPORT = { R:["ריצה","#4fb3ff"], B:["רכיבה","#f5a623"], S:["שחייה","#46c7c7"], W:["הליכה","#9b9b9b"], O:["אחר","#b38bff"] };
+const CAT = { easy:"קל", int:"אינטרוולים", tempo:"טמפו", long:"ארוך", race:"מרוץ" };
+
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// ---- crypto (format from sync/crypto_box.py) ----
+async function deriveKey(pw, saltB64, iter) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name:"PBKDF2", hash:"SHA-256", salt:b64(saltB64), iterations:iter },
+                                 base, { name:"AES-GCM", length:256 }, false, ["decrypt"]);
+}
+async function decryptEnv(env, key) {
+  const gz = await crypto.subtle.decrypt({ name:"AES-GCM", iv:b64(env.iv) }, key, b64(env.ct));
+  const text = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  return JSON.parse(text);
+}
+
+// ---- remembered key: a non-extractable CryptoKey in IndexedDB (the password itself is never stored) ----
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open("dash", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("k");
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function keyStore(mode, fn) {
+  const db = await idb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction("k", mode); const req = fn(tx.objectStore("k"));
+    tx.oncomplete = () => res(req && req.result); tx.onerror = () => rej(tx.error);
+  });
+}
+const saveKey = (salt, key) => keyStore("readwrite", s => s.put({ salt, key }, "main"));
+const loadKey = () => keyStore("readonly", s => s.get("main")).catch(() => null);
+const forgetKey = () => keyStore("readwrite", s => s.delete("main")).catch(() => null);
+
+async function getJSON(name) {
+  const r = await fetch(name + "?t=" + Date.now(), { cache:"no-store" });
+  if (!r.ok) throw new Error(name + ": HTTP " + r.status);
+  return r.json();
+}
+
+let dataEnv = null;
+
+async function start() {
+  try { dataEnv = await getJSON("data.enc.json"); }
+  catch (e) { $("err").textContent = "לא הצלחתי לטעון את הנתונים (" + e.message + ")"; return; }
+  const saved = await loadKey();
+  if (saved && saved.salt === dataEnv.salt) {
+    try { return show(await decryptEnv(dataEnv, saved.key)); } catch { await forgetKey(); }
+  }
+  $("pw").focus();
+}
+
+$("lockForm").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  if (!dataEnv) return start();
+  $("err").textContent = ""; $("unlockBtn").disabled = true; $("unlockBtn").textContent = "פותח…";
+  try {
+    const key = await deriveKey($("pw").value, dataEnv.salt, dataEnv.iter);
+    const data = await decryptEnv(dataEnv, key);
+    if ($("remember").checked) await saveKey(dataEnv.salt, key);
+    $("pw").value = "";
+    show(data);
+  } catch (e) {
+    $("err").textContent = "סיסמה שגויה";
+  } finally {
+    $("unlockBtn").disabled = false; $("unlockBtn").textContent = "פתיחה";
+  }
+});
+
+$("lockBtn").addEventListener("click", async () => { await forgetKey(); location.reload(); });
+
+// ---- render ----
+function parseRows(acts) {
+  return Object.entries(acts).map(([key, row]) => {
+    const v = row.split("|"); const o = { key };
+    FIELDS.forEach((f, i) => o[f] = v[i] ?? "");
+    return o;
+  }).sort((a, b) => b.start.localeCompare(a.start));
+}
+
+function ago(iso) {
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 60) return `לפני ${m} דק׳`;
+  if (m < 1440) return `לפני ${Math.round(m / 60)} שע׳`;
+  return `לפני ${Math.round(m / 1440)} ימים`;
+}
+
+async function renderStatus() {
+  try {
+    const st = await getJSON("status.json");
+    const src = Object.entries(st.sources || {}).map(([k, v]) =>
+      `${k} ${v.ok === true ? "✓" : v.ok === false ? "✗" : "–"}`).join(" · ");
+    $("status").innerHTML = `סנכרון אחרון <span class="num">${ago(st.ran)}</span> · ${esc(src)}`;
+  } catch { $("status").textContent = "אין עדיין סטטוס סנכרון"; }
+}
+
+function show(data) {
+  $("lock").classList.add("hidden"); $("app").classList.remove("hidden");
+  renderStatus();
+
+  const days = Object.keys(data.well || {}).sort();
+  const last = k => { for (let i = days.length - 1; i >= 0; i--) { const v = data.well[days[i]][k]; if (v != null) return v; } return null; };
+  const ctl = last("ctl"), atl = last("atl");
+  const tiles = [
+    ["כושר (CTL)", ctl != null ? Math.round(ctl) : "–"],
+    ["עייפות (ATL)", atl != null ? Math.round(atl) : "–"],
+    ["כושר יומי (TSB)", ctl != null && atl != null ? Math.round(ctl - atl) : "–"],
+    ["HRV", last("hrv") ?? "–"],
+    ["דופק מנוחה", last("rhr") ?? "–"],
+    ["שינה (שע׳)", last("sleep") != null ? last("sleep").toFixed(1) : "–"],
+  ];
+  $("tiles").innerHTML = tiles.map(([l, v]) => `<div class="tile"><b class="num">${esc(v)}</b><span>${l}</span></div>`).join("");
+
+  const acts = parseRows(data.acts || {});
+  $("acts").innerHTML = acts.slice(0, 20).map(a => {
+    const [sport, color] = SPORT[a.sport] || SPORT.O;
+    const n = v => `<span class="num">${esc(v)}</span>`;
+    const bits = [a.km && `${n(a.km)} ק״מ`, a.min && `${n(a.min)} דק׳`,
+                  a.pace && (a.sport === "B" ? `${n(a.pace)} קמ״ש` : `${n(a.pace)} לק״מ`)].filter(Boolean);
+    const right = [a.load && `עומס ${n(a.load)}`, a.hr && `♥ ${n(a.hr)}`].filter(Boolean);
+    return `<div class="act">
+      <div class="l"><div class="name"><span class="dot" style="background:${color}"></span>${esc(a.name || sport)}</div>
+        <div class="muted"><span class="num">${esc(a.start)}</span> · ${sport}${a.cat ? " · " + (CAT[a.cat] || a.cat) : ""}</div></div>
+      <div class="r"><div>${bits.join(" · ")}</div><div class="muted">${right.join(" · ")}</div></div>
+    </div>`;
+  }).join("") || '<div class="muted">אין אימונים עדיין</div>';
+}
+
+start();
+</script>
+</body>
+</html>

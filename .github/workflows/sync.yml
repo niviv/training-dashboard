@@ -1,7 +1,13 @@
 name: sync
 
-# Manual for now. The schedule (every ~30 min) and the Pages deploy come in the next step.
+# Runs about every 30 minutes, with nothing on your computer:
+#   sync   -> fetch, merge, encrypt, commit data, publish the site to GitHub Pages
+#   deploy -> GitHub Pages
+#   next   -> sleeps 26 min, then starts the next run (GitHub's cron is unreliable).
+#             The hourly cron below only restarts the chain if it ever stops.
 on:
+  schedule:
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       days:
@@ -19,14 +25,17 @@ on:
 
 permissions:
   contents: write
-
-concurrency:
-  group: sync
-  cancel-in-progress: false
+  pages: write
+  id-token: write
+  actions: write
 
 jobs:
   sync:
     runs-on: ubuntu-latest
+    # Only the sync job holds the lock, so a sleeping `next` job never blocks a run.
+    concurrency:
+      group: sync
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -44,9 +53,10 @@ jobs:
           DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
           RESET_DATA: ${{ inputs.reset && '1' || '' }}
           SHOW_FIELD_NAMES: ${{ inputs.show_fields && '1' || '' }}
+          DAYS: ${{ inputs.days }}
         run: |
-          if [ -n "${{ inputs.days }}" ]; then
-            python sync/build.py --days "${{ inputs.days }}"
+          if [ -n "$DAYS" ]; then
+            python sync/build.py --days "$DAYS"
           else
             python sync/build.py
           fi
@@ -56,6 +66,7 @@ jobs:
         run: cat site/status.json || true
 
       - name: Commit encrypted data
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
@@ -66,4 +77,44 @@ jobs:
             git commit -m "sync: update encrypted data"
             git pull --rebase
             git push
+          fi
+
+      - uses: actions/configure-pages@v5
+        if: always()
+      - uses: actions/upload-pages-artifact@v4
+        if: always()
+        with:
+          path: site
+
+  deploy:
+    needs: sync
+    if: always()
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  next:
+    needs: sync
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait 26 minutes
+        run: sleep 1560
+      - name: Start the next run unless a newer one is active
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          THIS_RUN: ${{ github.run_id }}
+        run: |
+          newer=$(gh run list -R "$REPO" --workflow sync.yml -L 20 --json databaseId,status \
+            --jq "[.[] | select(.databaseId > $THIS_RUN and .status != \"completed\")] | length")
+          if [ "$newer" -gt 0 ]; then
+            echo "a newer run is active"
+          else
+            gh workflow run sync.yml -R "$REPO"
+            echo "next run dispatched"
           fi

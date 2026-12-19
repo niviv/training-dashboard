@@ -54,6 +54,7 @@ jobs:
           python sync/test_garmin.py
           python sync/test_apple.py
           python sync/test_readiness.py
+          python sync/test_plan_perf.py
 
       - name: Build
         env:
@@ -64,6 +65,7 @@ jobs:
           RESET_DATA: ${{ inputs.reset && '1' || '' }}
           SHOW_FIELD_NAMES: ${{ inputs.show_fields && '1' || '' }}
           DAYS: ${{ inputs.days }}
+          AUTO_WORKOUT: ${{ vars.AUTO_WORKOUT }}  # set the repo variable to 'off' to stop writing suggested runs to Intervals
         run: |
           if [ -n "$DAYS" ]; then
             python sync/build.py --days "$DAYS"

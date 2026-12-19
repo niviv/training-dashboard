@@ -101,7 +101,17 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
 .next .m { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: 6px; }
 .next .t { font-size: 21px; font-weight: 800; line-height: 1.2; } .next .s { font-size: 14px; color: #e6eeff; margin-top: 2px; }
 .next .cd b { display: block; font-size: 44px; font-weight: 800; line-height: .9; text-align: left; } .next .cd span { font-size: 12px; color: #d6e3ff; }
-.next .tip { margin-top: 12px; font-size: 13px; background: rgba(255,255,255,.14); border-radius: 12px; padding: 8px 10px; }
+.next .ntip { margin-top: 12px; font-size: 13px; background: rgba(255,255,255,.14); border-radius: 12px; padding: 8px 10px; }
+.plan { background: var(--black); color: #fff; border-radius: 26px; padding: 18px; margin-top: 14px; }
+.plan .k { font-size: 12px; color: #aab4c4; } .plan .t { font-size: 22px; font-weight: 800; margin-top: 6px; }
+.plan .s { font-size: 14px; color: #d5dbe5; line-height: 1.55; margin-top: 4px; }
+.plan .steps { margin: 12px 0 0; padding: 0; list-style: none; border-top: 1px solid rgba(255,255,255,.12); }
+.plan .steps li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 14px; color: #e9edf3; }
+.plan .steps li.h { color: #aab4c4; font-size: 12px; padding-bottom: 2px; border: 0; }
+.plan .steps b { min-width: 58px; font-size: 16px; color: #fff; } .plan .steps i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.plan .st { margin-top: 12px; font-size: 13px; background: rgba(255,255,255,.1); border-radius: 12px; padding: 8px 10px; }
+.checkin { background: #fff; border: 1px dashed #b8c3d4; border-radius: 20px; padding: 14px 16px; margin-top: 10px; font-size: 13px; line-height: 1.6; color: var(--ink2); }
+.checkin b { color: var(--ink); font-size: 15px; display: block; margin-bottom: 2px; }
 .split { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 10px 0 6px; direction: ltr; gap: 2px; }
 .split i { display: block; height: 100%; }
 .prs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -268,7 +278,7 @@ nav.tabbar button.on span { font-weight: 600; }
 <script>
 "use strict";
 /* ================= data format (must match sync/intervals_sync.py) ================= */
-const FIELDS = ["start","sport","virtual","cat","name","min","km","elev","load","hr","pace","np","if","ef","dec","temp","z12","eftp","gap"];
+const FIELDS = ["start","sport","virtual","cat","name","min","km","elev","load","hr","pace","np","if","ef","dec","temp","z12","eftp","gap","hrx"];
 const SPORTS = {
   R: { name: "ריצה",  color: "var(--s-run)",   g: ["#3a92e3", "#0b4d9c", "#06245e"] },
   B: { name: "רכיבה", color: "var(--s-ride)",  g: ["#ffa063", "#d9480f", "#5a1a08"] },
@@ -508,7 +518,9 @@ function artSVG(a, { w = 300, h = 330, bottom = 0.62 } = {}) {
 
 /* ================= readiness ================= */
 const BANDS = { prime: ["שיא", "#b48cff"], high: ["גבוה", "#5ad1ff"], moderate: ["בינוני", "#5fd38d"], low: ["נמוך", "#ffab4c"], poor: ["חלש", "#ff6b6b"] };
-const FACTORS = [["sleep", "שינה הלילה", 25], ["recovery", "זמן התאוששות", 20], ["hrv", "מצב HRV", 20], ["load", "עומס חריף", 15], ["sleep_hist", "שינה ב-3 לילות", 10], ["stress", "סטרס ב-3 ימים", 10]];
+const FACTORS = [["sleep", "שינה הלילה", 25], ["recovery", "זמן התאוששות", 20], ["hrv", "מצב HRV", 20], ["load", "עומס חריף", 15], ["sleep_hist", "שינה ב-3 לילות", 10], ["stress", "סטרס ב-3 ימים", 10], ["feel", "ההרגשה שלך", 10]];
+const CHECKIN = { sore: ["כאב שרירים", ["נמוך", "בינוני", "גבוה", "קיצוני"]], fat: ["עייפות", ["נמוכה", "בינונית", "גבוהה", "קיצונית"]],
+  mood: ["מצב רוח", ["מצוין", "טוב", "סביר", "עצבני"]], motiv: ["מוטיבציה", ["גבוהה מאוד", "גבוהה", "בינונית", "נמוכה"]], stress: ["סטרס", ["נמוך", "בינוני", "גבוה", "קיצוני"]] };
 function bandOf(v) { return v >= 95 ? "prime" : v >= 75 ? "high" : v >= 50 ? "moderate" : v >= 25 ? "low" : "poor"; }
 function lastReady() { const r = S.data.readiness || {}; const d = Object.keys(r).sort().pop(); return d ? { day: d, ...r[d] } : null; }
 function advice(b) { return { prime: "יום מצוין לאימון קשה או למרוץ.", high: "יום טוב לאימון איכות או אינטרוולים.", moderate: "אימון רגיל בסדר. עדיף לא להוסיף עצימות.", low: "עדיף אימון קל או התאוששות פעילה.", poor: "יום מנוחה. הגוף צריך להתאושש." }[b] || ""; }
@@ -520,6 +532,7 @@ function factorText(k, f) {
   if (k === "load") return `העומס השבועי פי ${f.acwr} מהעומס הכרוני. טווח בריא: 0.8 עד 1.3.`;
   if (k === "sleep_hist") return `ממוצע 3 לילות: ${H(f.avg_h)} שעות, מול צורך של ${H(f.need)}.`;
   if (k === "stress") return `סטרס ממוצע ב-3 הימים האחרונים: ${f.avg} (מתוך 100).`;
+  if (k === "feel") return "מהצ׳ק-אין שלך ב-Intervals: " + Object.keys(CHECKIN).filter(c => f[c]).map(c => `${CHECKIN[c][0]} ${CHECKIN[c][1][f[c] - 1]}`).join(", ") + ".";
   return "";
 }
 function gaugeSVG(score, color) {
@@ -561,11 +574,71 @@ function factorsHTML(r) {
         <div class="rt"><span class="pl" style="background:${c[1]};color:${c[2]}">${c[0]}</span><b class="sc num">${f.v}</b></div></div>
       <div class="bar"><i style="width:${f.v}%;background:${c[3]}"></i></div>
       ${open ? `<div class="det">${esc(factorText(k, f))}</div>` : ""}</button>`;
-  }).join("") + `<p style="color:var(--ink2);font-size:12px;line-height:1.6;margin:12px 2px 0">ממוצע משוקלל של הגורמים, ועונש לגורם החלש ביותר: גורם אחד גרוע מוריד את הציון גם כשהשאר טובים. ${Object.keys(r.factors).length < 6 ? "גורם בלי נתונים לא נספר." : ""}</p>`;
+  }).join("") + `<p style="color:var(--ink2);font-size:12px;line-height:1.6;margin:12px 2px 0">ממוצע משוקלל של הגורמים, ועונש לגורם החלש ביותר: גורם אחד גרוע מוריד את הציון גם כשהשאר טובים. ${Object.keys(r.factors).length < FACTORS.length ? "גורם בלי נתונים לא נספר." : ""}</p>`;
+}
+function checkinHTML(r) {
+  const today = r && r.day === dayKey(new Date());
+  const cmp = S.data.feel_cmp;
+  let out = "";
+  if (today && !r.factors.feel) out += `<div class="checkin"><b>איך אתה מרגיש הבוקר?</b>
+    באפליקציית Intervals, בכרטיס של היום (Wellness): כאב שרירים, עייפות, מצב רוח ומוטיבציה. 5 שניות, והציון יתעדכן בסנכרון הבא.</div>`;
+  if (cmp && cmp.r != null) {
+    const lvl = cmp.r >= 0.6 ? "התאמה גבוהה: הציון משקף טוב את ההרגשה שלך." : cmp.r >= 0.3 ? "התאמה חלקית." : "התאמה נמוכה: האלגוריתם עוד לא קולט אותך, ושווה לכייל.";
+    const dir = Math.abs(cmp.diff) < 5 ? "" : cmp.diff > 0 ? ` בממוצע אתה מרגיש טוב ב-${cmp.diff} נקודות ממה שהמדדים אומרים.` : ` בממוצע אתה מרגיש פחות טוב ב-${-cmp.diff} נקודות ממה שהמדדים אומרים.`;
+    out += `<div class="checkin"><b>ההרגשה שלך מול האלגוריתם</b>${cmp.n} בקרים · מתאם ${n(cmp.r.toFixed(2))}. ${lvl}${dir}</div>`;
+  } else if (cmp && cmp.n) {
+    out += `<div class="checkin"><b>ההרגשה שלך מול האלגוריתם</b>${cmp.n} מתוך 7 בקרים עם צ׳ק-אין. אחרי 7 נראה כמה הציון מתאים להרגשה שלך.</div>`;
+  }
+  return out;
+}
+
+/* ================= suggested workout & performance ================= */
+function planToday() { return (S.data.plan || {})[dayKey(new Date())] || null; }
+const ZONES = { 1: ["קל מאוד", "#9dc8f7"], 2: ["קל", C.blue], 3: ["טמפו", "#f2a33a"], 4: ["סף", C.orange], 5: ["מהיר", C.red] };
+function stepsHTML(text) {
+  const head = t => { const m = t.match(/^(Main set|Strides) (\d+)x$/); if (m) return m[1] === "Strides" ? `${m[2]} האצות` : `${m[2]} חזרות`;
+    return { Warmup: "חימום", Main: "עיקרי", Cooldown: "שחרור" }[t] || t; };
+  return `<ul class="steps">${text.split("\n").map(l => l.trim()).filter(Boolean).map(t => {
+    const m = t.match(/^- (\d+)(m|s) Z(\d) HR$/);
+    if (!m) return t.startsWith("-") ? "" : `<li class="h">${esc(head(t))}</li>`;
+    const z = ZONES[m[3]] || ["", C.gray];
+    return `<li><i style="background:${z[1]}"></i><b>${n(m[1])} ${m[2] === "m" ? "דק׳" : "שנ׳"}</b>אזור דופק ${m[3]} · ${z[0]}</li>`;
+  }).join("")}</ul>`;
+}
+function planHTML() {
+  const p = planToday(); if (!p) return "";
+  const st = p.posted ? "✓ נשלח ללוח של Intervals. משם הוא עובר לשעון בסנכרון של Garmin." : p.own ? "יש לך אימון משלך ביומן היום, אז ההצעה לא נשלחה ללוח." : "";
+  return `<div class="plan"><div class="k">האימון המוצע להיום</div><div class="t">${esc(p.he)}</div><div class="s">${esc(p.why)}</div>
+    ${p.text ? stepsHTML(p.text) : ""}${st ? `<div class="st">${st}</div>` : ""}</div>`;
+}
+const fmtTime = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+function perfHTML() {
+  const P = S.data.perf || {}, pr = P.predict, ef = P.eff, dr = P.drift || [];
+  if (!pr && !ef) return "";
+  let out = `<div class="sec"><h2>ביצועים</h2><span style="color:var(--ink2);font-size:13px">תחזית מבוססת דופק</span></div>`;
+  if (pr && pr.vdot) {
+    const T = pr.times;
+    out += `<div class="tiles">${tile("speed", "5 ק״מ", fmtTime(T["5k"]), `${fmtTime(T["5k"] / 5)} לק״מ`)}${tile("speed", "10 ק״מ", fmtTime(T["10k"]), `${fmtTime(T["10k"] / 10)} לק״מ`)}
+      ${tile("route", "חצי מרתון", fmtTime(T.half), `${fmtTime(T.half / 21.0975)} לק״מ`)}${tile("route", "מרתון", fmtTime(T.marathon), `${fmtTime(T.marathon / 42.195)} לק״מ`)}</div>
+      <p class="note" style="color:var(--ink2);font-size:12px;line-height:1.6;margin:10px 2px 0">VDOT ${n(pr.vdot)}, מ-${pr.n} ריצות ב-6 השבועות האחרונים. התחזית מניחה אימון מתאים למרחק.${pr.hrmax_src === "observed" ? ` דופק מקסימלי ${n(Math.round(pr.hrmax))} נלקח מהאימונים; אם אתה יודע את שלך, הגדר אותו ב-Intervals.` : ""}</p>`;
+  } else {
+    out += `<div class="checkin"><b>תחזית זמני מרוץ</b>תופיע אחרי 3 ריצות רציפות של 20 דקות ומעלה עם דופק, ב-6 השבועות האחרונים${pr && pr.n ? ` (יש ${pr.n})` : ""}.</div>`;
+  }
+  const t = [];
+  if (ef && ef.now) {
+    const d = ef.then ? ef.then - ef.now : null;
+    t.push(tile("heart", `קצב בדופק ${ef.ref_hr}`, fmtTime(ef.now), d == null ? "4 השבועות האחרונים" : Math.abs(d) < 3 ? "יציב מול החודש הקודם" : d > 0 ? `▲ מהיר ב-${d} שנ׳ מהחודש הקודם` : `▼ איטי ב-${-d} שנ׳ מהחודש הקודם`));
+  }
+  if (dr.length) {
+    const last = dr[dr.length - 1];
+    t.push(tile("wave", "סחף דופק", `${last[1]}%`, last[1] < 5 ? `הבסיס האירובי החזיק · ${fmtShort(toDate(last[0].slice(0, 16)))}` : `הדופק טיפס לאורך הריצה · ${fmtShort(toDate(last[0].slice(0, 16)))}`));
+  }
+  if (t.length) out += `<div class="tiles" style="margin-top:12px">${t.join("")}</div>`;
+  return out;
 }
 function nextEvent() {
-  const now = dayKey(new Date()) + " 00:00";
-  return (S.data.events || []).filter(e => e.start >= now).sort((a, b) => a.start.localeCompare(b.start))[0] || null;
+  const now = dayKey(new Date()) + " 00:00", today = dayKey(new Date());
+  return (S.data.events || []).filter(e => e.start >= now && !(e.ours && e.start.slice(0, 10) === today && planToday())).sort((a, b) => a.start.localeCompare(b.start))[0] || null;
 }
 function nextHTML(r) {
   const e = nextEvent();
@@ -579,7 +652,7 @@ function nextHTML(r) {
     <div class="m"><div><div class="t">${esc(e.name || (SPORTS[e.sport] || SPORTS.O).name)}</div>
       <div class="s">${d.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "numeric" })} · ${n(e.start.slice(11))}${bits ? " · " + bits : ""}</div></div>
       <div class="cd"><b class="num">${hours >= 48 ? Math.round(hours / 24) : hours}</b><span>${hours >= 48 ? "ימים" : "שעות"}</span></div></div>
-    ${tip ? `<div class="tip">${tip}</div>` : ""}</div>`;
+    ${tip ? `<div class="ntip">${tip}</div>` : ""}</div>`;
 }
 function easyHardHTML() {
   const wk = S.acts.filter(a => (Date.now() - a.date) / 864e5 < 7 && a.z12 != null && a.min);
@@ -651,7 +724,7 @@ function viewHome() {
       <div><b class="num">${Math.round(wk.load)}</b><span>עומס השבוע</span></div></div></div>`;
 
   const recovery = `
-  ${r ? `<div class="sec" style="margin-top:14px"><h2>מה קובע את הציון</h2><span style="color:var(--ink2);font-size:13px">נגיעה לפירוט</span></div>${factorsHTML(r)}` : ""}
+  ${r ? `<div class="sec" style="margin-top:14px"><h2>מה קובע את הציון</h2><span style="color:var(--ink2);font-size:13px">נגיעה לפירוט</span></div>${factorsHTML(r)}${checkinHTML(r)}` : ""}
   <div class="sec"><h2>התאוששות</h2></div>
   <div class="tiles">
     ${tile("heart", "HRV לילי", hrv ? hrv.v : "–", hrvAvg ? `ממוצע 7 ימים ${Math.round(hrvAvg)}` : "")}
@@ -662,7 +735,9 @@ function viewHome() {
   ${dayTiles()}`;
 
   const training = `
+  ${planHTML()}
   ${nextHTML(r)}
+  ${perfHTML()}
   <div class="sec"><h2>אימונים אחרונים</h2><button data-go="log">הכול</button></div>
   <div class="chips">${chips.map(([k, t]) => `<button class="chip ${S.filter === k ? "on" : ""}" data-filter="${k}">${t}</button>`).join("")}</div>
   <div class="rail">${shown.map(cardHTML).join("") || '<div class="empty">אין אימונים עדיין</div>'}</div>
@@ -736,6 +811,8 @@ function viewTrends() {
   return header("מגמות", "כושר, עייפות והתאוששות") + `
   <div class="chips">${ranges.map(([r, t]) => `<button class="chip ${S.range === r ? "on" : ""}" data-range="${r}">${t}</button>`).join("")}</div>
   <div class="panel"><h3>מוכנות לאימון</h3><div class="note">ציון יומי 1–100, מחושב כל בוקר</div><div class="chart" id="chReady"></div></div>
+  <div class="panel"><h3>תחזית 10 ק״מ</h3><div class="note">לפי VDOT, נקודה לשבוע. למעלה = מהיר יותר</div><div class="chart" id="chPred"></div></div>
+  <div class="panel"><h3>יעילות אירובית</h3><div class="note">${S.data.perf?.eff ? `קצב בריצות קלות בדופק ${S.data.perf.eff.ref_hr}, חציון שבועי. למעלה = מהיר יותר` : "קצב בדופק קבוע בריצות קלות"}</div><div class="chart" id="chEff"></div></div>
   <div class="panel"><h3>כושר ועייפות</h3><div class="note">CTL הוא ממוצע העומס ל-6 שבועות, ATL לשבוע</div>
     <div class="legend"><span><i style="background:${C.blue}"></i>כושר (CTL)</span><span><i style="background:${C.orange}"></i>עייפות (ATL)</span></div>
     <div class="chart" id="chFit"></div></div>
@@ -752,6 +829,11 @@ function drawTrends() {
   const rd = S.data.readiness || {};
   const rdays = Object.keys(rd).filter(d => d >= sinceK).sort();
   lineChart($("chReady"), [{ name: "מוכנות", color: C.blue, pts: rdays.map(d => ({ x: new Date(d), y: rd[d].score })) }], { fmt: v => `${Math.round(v)} · ${BANDS[bandOf(v)][0]}` });
+  const perf = S.data.perf || {};
+  lineChart($("chPred"), [{ name: "10 ק״מ", color: C.blue, pts: (perf.predict?.series || []).filter(p => p[0] >= sinceK).map(p => ({ x: new Date(p[0]), y: p[2] })) }],
+    { invert: true, fmt: v => fmtTime(v), yfmt: v => fmtTime(v) });
+  lineChart($("chEff"), [{ name: "קצב", color: C.aqua, pts: (perf.eff?.series || []).filter(p => p[0] >= sinceK).map(p => ({ x: new Date(p[0]), y: p[1] })) }],
+    { invert: true, fmt: v => fmtTime(v) + " לק״מ", yfmt: v => fmtTime(v) });
   lineChart($("chFit"), [{ name: "כושר", color: C.blue, pts: pts("ctl") }, { name: "עייפות", color: C.orange, pts: pts("atl") }], { fmt: v => Math.round(v) });
   barChart($("chTsb"), days.map(d => { const w = S.well[d]; return { x: new Date(d), y: w.ctl != null && w.atl != null ? Math.round(w.ctl - w.atl) : null }; }),
     { name: "TSB", color: v => (v >= 0 ? C.blue : C.red), fmt: v => (v > 0 ? "+" : "") + v });

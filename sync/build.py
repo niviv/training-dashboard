@@ -23,6 +23,8 @@ import crypto_box  # noqa: E402
 import envload  # noqa: E402
 import garmin_sync  # noqa: E402
 import intervals_sync  # noqa: E402
+import performance  # noqa: E402
+import planner  # noqa: E402
 import readiness  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -95,7 +97,9 @@ def load_store(site, password):
     return box, data, streams
 
 
-def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=None, fetch_events=None):
+def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=None, fetch_events=None,
+        fetch_athlete=None, post_workout=None):
+    live = fetch is None  # real APIs (tests pass fakes and never reach the network)
     fetch = fetch or intervals_sync.fetch
     fetch_streams = fetch_streams or intervals_sync.fetch_streams
     now = now or datetime.now(timezone.utc)
@@ -165,6 +169,14 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
         except intervals_sync.IntervalsError as e:
             print(f"Planned workouts not fetched: {e}")
 
+    # Heart-rate settings (max HR for the race predictor); optional
+    if status["sources"]["intervals"]["ok"] and (fetch_athlete or live):
+        try:
+            data["athlete"] = (fetch_athlete or intervals_sync.fetch_athlete)()
+            print("Athlete settings: " + (", ".join(sorted(data["athlete"])) or "none set"))
+        except intervals_sync.IntervalsError as e:
+            print(f"Athlete settings not fetched: {e}")
+
     # Streams for activities that do not have them yet (newest first, capped per run)
     missing = sorted((k for k in data["acts"] if k not in streams and data["ids"].get(k)), reverse=True)
     fetched = failed = 0
@@ -179,10 +191,26 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
         print(f"Streams: fetched {fetched}, failed {failed}, still missing {max(0, len(missing) - fetched)}")
 
     # Readiness for the last 60 days (as of 07:00 each day, so it only changes when its inputs do)
-    data["readiness"] = readiness.compute_range(data, readiness.local_today().isoformat(), 60)
+    local = readiness.local_now(now)
+    today = local.date().isoformat()
+    data["readiness"] = readiness.compute_range(data, today, 60)
     if data["readiness"]:
         last = max(data["readiness"])
         print(f"Readiness: {len(data['readiness'])} days, latest {last} ({data['readiness'][last]['band']})")
+    data["feel_cmp"] = readiness.agreement(data["readiness"], today)
+
+    # Race predictions, aerobic efficiency, heart-rate drift
+    F = intervals_sync.FIELDS
+    data["perf"] = {
+        "predict": performance.predict(data, F, today),
+        "eff": performance.efficiency(data, F, today),
+        "drift": performance.drift(streams, performance.runs(data, F)),
+    }
+    pr = data["perf"]["predict"] or {}
+    print(f"Performance: {pr.get('n', 0)} runs in the predictor window, prediction {'yes' if pr.get('vdot') else 'not yet'}; "
+          f"efficiency {'yes' if data['perf']['eff'] else 'not yet'}; drift {len(data['perf']['drift'])} runs")
+
+    plan_today(data, today, local.hour, status, post_workout or (intervals_sync.post_workout if live else None))
 
     data_changed = data != old_data
     streams_changed = set(streams) != old_streams_keys
@@ -201,6 +229,34 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
     print(f"Stored: {len(data['acts'])} activities, {len(data['well'])} wellness days, {len(data.get('garmin', {}))} Garmin days, "
           f"{sum(1 for v in streams.values() if v)} streams; changed={status['changed']}")
     return status
+
+
+def plan_today(data, today, hour, status, post_workout):
+    """Fix today's suggested run once (after the night's data is in) and write it to the calendar."""
+    plans = {d: p for d, p in (data.get("plan") or {}).items() if d >= (datetime.strptime(today, "%Y-%m-%d") - timedelta(days=30)).strftime("%Y-%m-%d")}
+    data["plan"] = plans
+    r = data["readiness"].get(today)
+    if today not in plans and r and ("sleep" in r["factors"] or hour >= 10):
+        p = planner.suggest(data, intervals_sync.FIELDS, today, r)
+        if p:
+            plans[today] = p
+            print("Suggested workout: ready for today")
+    p = plans.get(today)
+    if not p:
+        return
+    events = [e for e in data.get("events") or [] if e.get("start", "")[:10] == today]
+    p["own"] = any(not e.get("ours") for e in events) or None
+    if not p["own"]:
+        p.pop("own")
+    done = any(k[:10] == today for k in data["acts"])
+    if (post_workout and status["sources"]["intervals"]["ok"] and os.environ.get("AUTO_WORKOUT", "").lower() != "off"
+            and planner.should_post(p, events, done, hour)):
+        try:
+            p["event"] = post_workout(today, p)
+            p["posted"] = True
+            print("Suggested workout: written to the Intervals calendar")
+        except intervals_sync.IntervalsError as e:
+            print(f"Suggested workout not written: {e}")
 
 
 def main():

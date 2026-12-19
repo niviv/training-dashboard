@@ -24,10 +24,10 @@ USER_AGENT = "training-dashboard/1.0"  # Cloudflare blocks the default Python-ur
 # Row layout. The key is the first two fields: "YYYY-MM-DD HH:MM|sport".
 FIELDS = [
     "start", "sport", "virtual", "cat", "name", "min", "km", "elev", "load", "hr",
-    "pace", "np", "if", "ef", "dec", "temp", "z12", "eftp", "gap",
+    "pace", "np", "if", "ef", "dec", "temp", "z12", "eftp", "gap", "hrx",
 ]
 # np/ef/dec/eftp come from power; Intervals leaves them empty for runs unless it analyses running power.
-# gap = grade-adjusted pace (runs).
+# gap = grade-adjusted pace (runs). hrx = max heart rate of the workout.
 
 SPORT = {
     "Run": "R", "TrailRun": "R", "VirtualRun": "R",
@@ -41,12 +41,17 @@ class IntervalsError(Exception):
     pass
 
 
-def api_get(path, params=None, api_key=None, retries=3):
+def api_get(path, params=None, api_key=None, retries=3, body=None, method=None):
     api_key = api_key or envload.get("INTERVALS_API_KEY")
     query = "&".join(f"{k}={v}" for k, v in (params or {}).items())
     url = f"{BASE}{path}" + (f"?{query}" if query else "")
     auth = base64.b64encode(f"API_KEY:{api_key}".encode()).decode()
-    req = urllib.request.Request(url, headers={"Authorization": f"Basic {auth}", "User-Agent": USER_AGENT})
+    headers = {"Authorization": f"Basic {auth}", "User-Agent": USER_AGENT}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method or ("POST" if data else "GET"))
     for attempt in range(1, retries + 1):
         try:
             with urllib.request.urlopen(req, timeout=60) as resp:
@@ -164,6 +169,7 @@ def to_row(act):
         "z12": _num(z12),
         "eftp": _num(eftp),
         "gap": pace_str(sport, act.get("gap")) if sport in ("R", "W") else "",
+        "hrx": _num(act.get("max_heartrate")),
     }
     return f"{start}|{sport}", "|".join(values[f] for f in FIELDS)
 
@@ -174,6 +180,8 @@ WELL_MAP = {
     "sleepScore": ("ss", 0), "sleepQuality": ("sq", 0), "avgSleepingHR": ("shr", 0),
     "weight": ("w", 1), "bodyFat": ("bf", 1), "steps": ("steps", 0), "readiness": ("rd", 0),
     "spO2": ("spo2", 0), "vo2max": ("vo2", 1), "stress": ("stress", 0),
+    # morning check-in in the Intervals app, 1 (best) .. 4 (worst); "stress" above is the same kind
+    "soreness": ("sore", 0), "fatigue": ("fat", 0), "mood": ("mood", 0), "motivation": ("motiv", 0),
 }
 
 
@@ -247,6 +255,7 @@ def fetch(days, api_key=None, athlete=None):
             "gap_check": f"{gap_ok}/{len(pairs)}"}
 
 
+PLAN_PREFIX = "td-"  # external_id of workouts this app writes to the calendar: td-YYYY-MM-DD
 EVENT_CATS = {"WORKOUT", "RACE_A", "RACE_B", "RACE_C", "RACE"}
 
 
@@ -265,6 +274,7 @@ def event_compact(e):
         "min": round(minutes / 60) if minutes else None,
         "km": round(dist / 1000, 1) if dist else None,
         "load": round(e["icu_training_load"]) if e.get("icu_training_load") else None,
+        "ours": True if str(e.get("external_id") or "").startswith(PLAN_PREFIX) else None,
     }.items() if v not in (None, "")}
 
 
@@ -278,6 +288,44 @@ def fetch_events(days_ahead=21, api_key=None, athlete=None):
     present = sorted({k for e in raw for k, v in e.items() if v not in (None, "", [], {})})
     out = [c for c in (event_compact(e) for e in raw if str(e.get("category", "")).upper() in EVENT_CATS) if c]
     return sorted(out, key=lambda e: e["start"]), present
+
+
+def post_workout(day, w, api_key=None, athlete=None):
+    """Write (or update) the suggested run for `day` on the Intervals calendar. Returns the event id.
+
+    Upserts on external_id td-<day>, so running it twice never makes two workouts. Intervals parses the
+    description (workout-builder text) into steps; from there its Garmin connection can send it to the watch.
+    """
+    api_key = api_key or envload.get("INTERVALS_API_KEY")
+    athlete = athlete or envload.get("INTERVALS_ATHLETE_ID")
+    event = {
+        "category": "WORKOUT",
+        "start_date_local": f"{day}T00:00:00",
+        "type": "Run",
+        "name": w["title"],
+        "description": w["text"],
+        "moving_time": int(w["min"] * 60),
+        "external_id": PLAN_PREFIX + day,
+    }
+    got = api_get(f"/athlete/{athlete}/events/bulk", {"upsert": "true"}, api_key, body=[event])
+    first = got[0] if isinstance(got, list) and got else got if isinstance(got, dict) else {}
+    return first.get("id")
+
+
+def fetch_athlete(api_key=None, athlete=None):
+    """Heart-rate settings for running: {"max_hr", "lthr", "rhr"} (any may be missing)."""
+    api_key = api_key or envload.get("INTERVALS_API_KEY")
+    athlete = athlete or envload.get("INTERVALS_ATHLETE_ID")
+    a = api_get(f"/athlete/{athlete}", None, api_key) or {}
+    out = {}
+    for s in a.get("sportSettings") or []:
+        if "Run" in (s.get("types") or []):
+            for src, dst in (("max_hr", "max_hr"), ("lthr", "lthr")):
+                if s.get(src):
+                    out[dst] = int(s[src])
+    if a.get("icu_resting_hr"):
+        out["rhr"] = int(a["icu_resting_hr"])
+    return out
 
 
 def fetch_streams(activity_id, api_key=None):

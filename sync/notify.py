@@ -89,7 +89,7 @@ def form_text(tsb):
 BAND_HE = {"prime": "שיא", "high": "גבוה", "moderate": "בינוני", "low": "נמוך", "poor": "חלש"}
 
 
-def morning_message(well, today, ready=None, view=None):
+def morning_message(well, today, ready=None, view=None, plan=None):
     w = dict(well.get(today, {}))
     if view:  # Garmin values win over Intervals wellness
         for src, dst in (("sleep_h", "sleep"), ("hrv", "hrv")):
@@ -115,6 +115,8 @@ def morning_message(well, today, ready=None, view=None):
     if ctl is not None and atl is not None:
         tsb = round(ctl - atl)
         parts.append(f"כושר יומי {tsb:+d}, {form_text(tsb)}")
+    if plan and plan.get("he"):
+        parts.append(f"הצעה להיום: {plan['he']}")
     return {"title": "בוקר טוב ☀️", "body": " · ".join(parts), "url": f"{SITE_URL}#/home", "tag": "morning"}
 
 
@@ -199,7 +201,8 @@ def decide(data, state, now_utc, status=None):
         seen.add(_h(key))
 
     if has_sleep_today and state["morning"] != today and now.hour in MORNING_HOURS:
-        msgs.append(("morning", morning_message(well, today, (data.get("readiness") or {}).get(today), view)))
+        msgs.append(("morning", morning_message(well, today, (data.get("readiness") or {}).get(today), view,
+                                                    (data.get("plan") or {}).get(today))))
         state["morning"] = today
 
     if now.weekday() == 6 and now.hour in MORNING_HOURS and state.get("weekly") != today:  # Sunday

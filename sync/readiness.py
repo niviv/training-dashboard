@@ -13,19 +13,30 @@ The day's score is computed as of 07:00 local time, so it only changes when its 
 from datetime import datetime, timedelta, timezone
 from statistics import mean, pstdev
 
-WEIGHTS = {"sleep": 0.25, "recovery": 0.20, "hrv": 0.20, "load": 0.15, "sleep_hist": 0.10, "stress": 0.10}
+WEIGHTS = {"sleep": 0.25, "recovery": 0.20, "hrv": 0.20, "load": 0.15, "sleep_hist": 0.10, "stress": 0.10,
+           "feel": 0.10}
+# "feel" is the athlete's own morning check-in in the Intervals app (soreness, fatigue, mood, motivation,
+# stress; 1 = best .. 4 = worst). It is optional; the score is also kept without it ("algo") so the app can
+# show how well the algorithm agrees with how the athlete feels.
+CHECKIN = ("sore", "fat", "mood", "motiv", "stress")
 BANDS = [(95, "prime"), (75, "high"), (50, "moderate"), (25, "low"), (0, "poor")]
 DEFAULT_SLEEP_NEED_H = 7.5
 MORNING_HOUR = 7
 
 
-def local_today():
-    """Today's date in Israel (where the athlete lives)."""
+def local_now(now_utc=None):
+    """Current time in Israel (where the athlete lives), naive."""
+    now_utc = now_utc or datetime.now(timezone.utc)
     try:
         from zoneinfo import ZoneInfo
-        return datetime.now(ZoneInfo("Asia/Jerusalem")).date()
+        return now_utc.astimezone(ZoneInfo("Asia/Jerusalem")).replace(tzinfo=None)
     except Exception:
-        return (datetime.now(timezone.utc) + timedelta(hours=2)).date()
+        return (now_utc + timedelta(hours=2)).replace(tzinfo=None)
+
+
+def local_today():
+    """Today's date in Israel."""
+    return local_now().date()
 
 
 def clamp(x, lo=0.0, hi=100.0):
@@ -151,13 +162,59 @@ def compute(data, d, acts=None):
 
     if len(f) < 2:
         return None
+    algo, _ = combine(f)
+
+    # 7. the athlete's own check-in for today (does not count towards the two-factor minimum)
+    feel = checkin(data, d)
+    if feel:
+        f["feel"] = feel
+    score, worst_k = combine(f)
+    for k in f:
+        f[k]["v"] = int(round(f[k]["v"]))
+    out = {"score": score, "band": band(score), "limiter": worst_k, "factors": f}
+    if feel:
+        out["algo"] = algo
+    return out
+
+
+def combine(f):
+    """(score, limiting factor) from factor scores: weighted average minus the limiting-factor penalty."""
     total_w = sum(WEIGHTS[k] for k in f)
     avg = sum(WEIGHTS[k] * f[k]["v"] for k in f) / total_w
     worst_k = min(f, key=lambda k: f[k]["v"])
-    score = int(round(clamp(avg - 0.5 * max(0.0, 60 - f[worst_k]["v"]), 1, 100)))
-    for k in f:
-        f[k]["v"] = int(round(f[k]["v"]))
-    return {"score": score, "band": band(score), "limiter": worst_k, "factors": f}
+    return int(round(clamp(avg - 0.5 * max(0.0, 60 - f[worst_k]["v"]), 1, 100))), worst_k
+
+
+def checkin(data, d):
+    """Morning check-in factor, or None. Each answer 1..4 maps to 100, 67, 33, 0."""
+    w = (data.get("well") or {}).get(d, {})
+    vals = {k: w[k] for k in CHECKIN if isinstance(w.get(k), (int, float)) and 1 <= w[k] <= 4}
+    if "stress" in vals and len(vals) == 1:
+        return None  # "stress" alone may be a device value, not a check-in
+    if not vals:
+        return None
+    return {"v": mean((4 - x) / 3 * 100 for x in vals.values()), **{k: int(x) for k, x in vals.items()}}
+
+
+def agreement(ready, last_day, days=42):
+    """How the check-in compares with the algorithm over recent days: {n, r, diff} or None.
+
+    r = correlation between the felt score and the algorithm's score (needs 7+ days with both);
+    diff = average (felt - algorithm), i.e. positive when you feel better than the numbers say.
+    """
+    end = datetime.strptime(last_day, "%Y-%m-%d")
+    pairs = []
+    for i in range(days):
+        r = ready.get((end - timedelta(days=i)).strftime("%Y-%m-%d"))
+        if r and "feel" in r["factors"] and "algo" in r:
+            pairs.append((r["factors"]["feel"]["v"], r["algo"]))
+    if len(pairs) < 7:
+        return {"n": len(pairs)} if pairs else None
+    xs, ys = [p[0] for p in pairs], [p[1] for p in pairs]
+    mx, my = mean(xs), mean(ys)
+    sx, sy = pstdev(xs), pstdev(ys)
+    r = sum((x - mx) * (y - my) for x, y in pairs) / (len(pairs) * sx * sy) if sx and sy else None
+    return {"n": len(pairs), "r": None if r is None else round(r, 2), "diff": round(mx - my)}
 
 
 def compute_range(data, last_day, days=60):

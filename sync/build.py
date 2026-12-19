@@ -1,0 +1,170 @@
+"""Fetch from the sources, merge into the stored data, encrypt, and write the site files.
+
+  site/data.enc.json     activities (compact rows) + daily wellness   (encrypted)
+  site/streams.enc.json  10-second streams per activity               (encrypted)
+  site/status.json       when it ran and whether each source worked   (plain, no health data)
+
+Usage:  python sync/build.py [--days N]
+  default window: 10 days, or 45 days on the 01 UTC run (catches late edits).
+
+Env: DASHBOARD_PASSWORD, INTERVALS_API_KEY, INTERVALS_ATHLETE_ID.
+     RESET_DATA=1 starts fresh if the stored files cannot be decrypted (e.g. after changing the password).
+Prints only counts: in a public repo the Actions log is public.
+"""
+import argparse
+import json
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import crypto_box  # noqa: E402
+import envload  # noqa: E402
+import intervals_sync  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
+MAX_STREAMS_PER_RUN = 40
+
+
+# ---------- merge rules ----------
+
+def merge_row(old, new):
+    """Field by field: the new row wins, but an empty field in the new row keeps the old value."""
+    if not old:
+        return new
+    o, n = old.split("|"), new.split("|")
+    width = max(len(o), len(n))
+    o += [""] * (width - len(o))
+    n += [""] * (width - len(n))
+    return "|".join(nv if nv != "" else ov for ov, nv in zip(o, n))
+
+
+def merge_rows(old_rows, new_rows):
+    out = dict(old_rows)
+    for key, row in new_rows.items():
+        out[key] = merge_row(out.get(key), row)
+    return out
+
+
+def merge_well(old, new):
+    out = {d: dict(v) for d, v in old.items()}
+    for day, vals in new.items():
+        out.setdefault(day, {}).update({k: v for k, v in vals.items() if v is not None})
+    return out
+
+
+# ---------- files ----------
+
+def _read_json(path):
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    return None
+
+
+def _write_json(path, obj):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def load_store(site, password):
+    """Return (box, data, streams). Reuses the stored salt so the browser can cache its key."""
+    data_env = _read_json(site / "data.enc.json")
+    streams_env = _read_json(site / "streams.enc.json")
+    empty_data = {"v": 1, "acts": {}, "ids": {}, "well": {}}
+    if not data_env:
+        return crypto_box.Box(password), empty_data, {}
+    salt, iters = crypto_box.salt_of(data_env)
+    box = crypto_box.Box(password, salt, iters)
+    try:
+        data = box.decrypt(data_env)
+        streams = box.decrypt(streams_env) if streams_env else {}
+    except crypto_box.WrongPassword:
+        if os.environ.get("RESET_DATA") == "1":
+            print("Stored data could not be decrypted; RESET_DATA=1, starting fresh.")
+            return crypto_box.Box(password), empty_data, {}
+        raise SystemExit(
+            "Stored data cannot be decrypted with DASHBOARD_PASSWORD. "
+            "If you changed the password on purpose, run once with RESET_DATA=1 and a long window."
+        )
+    for k, v in empty_data.items():
+        data.setdefault(k, v)
+    return box, data, streams
+
+
+def run(days, site=SITE, fetch=None, fetch_streams=None, now=None):
+    fetch = fetch or intervals_sync.fetch
+    fetch_streams = fetch_streams or intervals_sync.fetch_streams
+    now = now or datetime.now(timezone.utc)
+    password = envload.get("DASHBOARD_PASSWORD")
+    if len(password) < 12:
+        raise SystemExit("DASHBOARD_PASSWORD must be at least 12 characters (longer is better).")
+
+    box, data, streams = load_store(site, password)
+    old_data = json.loads(json.dumps(data))
+    old_streams_keys = set(streams)
+
+    status = {
+        "ran": now.isoformat(timespec="seconds"),
+        "days": days,
+        "sources": {"intervals": {"ok": False}, "garmin": {"ok": None, "note": "not set up yet"}},
+    }
+
+    # Intervals: activities + wellness
+    try:
+        got = fetch(days)
+        data["acts"] = merge_rows(data["acts"], got["rows"])
+        data["ids"].update({k: v for k, v in got["ids"].items() if v})
+        data["well"] = merge_well(data["well"], got["well"])
+        status["sources"]["intervals"] = {"ok": True}
+        print(f"Intervals: {len(got['rows'])} activities, {len(got['well'])} wellness days in window")
+        if got.get("skipped_strava"):
+            print(f"Warning: skipped {got['skipped_strava']} empty STRAVA-sourced activities")
+        fill = {f: 0 for f in intervals_sync.FIELDS}
+        for row in got["rows"].values():
+            for f, v in zip(intervals_sync.FIELDS, row.split("|")):
+                fill[f] += v != ""
+        print("Fields filled: " + ", ".join(f"{f} {c}/{len(got['rows'])}" for f, c in fill.items()))
+    except intervals_sync.IntervalsError as e:
+        status["sources"]["intervals"] = {"ok": False, "error": str(e)}
+        print(f"Intervals failed: {e}")
+
+    # Streams for activities that do not have them yet (newest first, capped per run)
+    missing = sorted((k for k in data["acts"] if k not in streams and data["ids"].get(k)), reverse=True)
+    fetched = failed = 0
+    for key in missing[:MAX_STREAMS_PER_RUN]:
+        try:
+            s = fetch_streams(data["ids"][key])
+            streams[key] = s or {}  # {} = checked, nothing there; do not ask again
+            fetched += 1
+        except intervals_sync.IntervalsError:
+            failed += 1
+    if missing:
+        print(f"Streams: fetched {fetched}, failed {failed}, still missing {max(0, len(missing) - fetched)}")
+
+    data_changed = data != old_data
+    streams_changed = set(streams) != old_streams_keys
+    if data_changed or not (site / "data.enc.json").exists():
+        _write_json(site / "data.enc.json", box.encrypt(data))
+    if streams_changed or not (site / "streams.enc.json").exists():
+        _write_json(site / "streams.enc.json", box.encrypt(streams))
+    status["changed"] = data_changed or streams_changed
+    _write_json(site / "status.json", status)
+    print(f"Stored: {len(data['acts'])} activities, {len(data['well'])} wellness days, "
+          f"{sum(1 for v in streams.values() if v)} streams; changed={status['changed']}")
+    return status
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--days", type=int, default=0)
+    args = p.parse_args()
+    days = args.days or (45 if datetime.now(timezone.utc).hour == 1 else 10)
+    status = run(days)
+    if not status["sources"]["intervals"]["ok"]:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,64 @@
+name: sync
+
+# Manual for now. The schedule (every ~30 min) and the Pages deploy come in the next step.
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Days to fetch (empty = 10, or 45 on the 01 UTC run; 340 once to fill history)"
+        required: false
+        default: ""
+      reset:
+        description: "Start fresh if stored data cannot be decrypted (after changing the password)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet cryptography
+
+      - name: Tests (mock data)
+        run: python sync/test_build.py
+
+      - name: Build
+        env:
+          INTERVALS_API_KEY: ${{ secrets.INTERVALS_API_KEY }}
+          INTERVALS_ATHLETE_ID: ${{ secrets.INTERVALS_ATHLETE_ID }}
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+          RESET_DATA: ${{ inputs.reset && '1' || '' }}
+        run: |
+          if [ -n "${{ inputs.days }}" ]; then
+            python sync/build.py --days "${{ inputs.days }}"
+          else
+            python sync/build.py
+          fi
+
+      - name: Status
+        if: always()
+        run: cat site/status.json || true
+
+      - name: Commit encrypted data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add site/data.enc.json site/streams.enc.json
+          if git diff --cached --quiet; then
+            echo "No data change"
+          else
+            git commit -m "sync: update encrypted data"
+            git pull --rebase
+            git push
+          fi

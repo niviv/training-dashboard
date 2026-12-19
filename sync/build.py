@@ -114,7 +114,7 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
 
     # Garmin: daily health (primary for sleep, HRV, resting HR, stress, Body Battery, calories)
     if fetch_garmin or envload.get("GARMIN_API_KEY", required=False):
-        g_days = 3 if days == 10 else days
+        g_days = 3 if days == 10 else min(days, 60)  # the watch is new; keep backfills light on the API
         try:
             got_g = (fetch_garmin or garmin_sync.fetch)(g_days)
             data["garmin"] = merge_well(data.get("garmin", {}), got_g["days"])

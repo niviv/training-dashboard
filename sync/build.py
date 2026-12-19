@@ -21,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import crypto_box  # noqa: E402
 import envload  # noqa: E402
+import garmin_sync  # noqa: E402
 import intervals_sync  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -72,7 +73,7 @@ def load_store(site, password):
     """Return (box, data, streams). Reuses the stored salt so the browser can cache its key."""
     data_env = _read_json(site / "data.enc.json")
     streams_env = _read_json(site / "streams.enc.json")
-    empty_data = {"v": 1, "acts": {}, "ids": {}, "well": {}}
+    empty_data = {"v": 1, "acts": {}, "ids": {}, "well": {}, "garmin": {}}
     if not data_env:
         return crypto_box.Box(password), empty_data, {}
     salt, iters = crypto_box.salt_of(data_env)
@@ -93,7 +94,7 @@ def load_store(site, password):
     return box, data, streams
 
 
-def run(days, site=SITE, fetch=None, fetch_streams=None, now=None):
+def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=None):
     fetch = fetch or intervals_sync.fetch
     fetch_streams = fetch_streams or intervals_sync.fetch_streams
     now = now or datetime.now(timezone.utc)
@@ -110,6 +111,24 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None):
         "days": days,
         "sources": {"intervals": {"ok": False}, "garmin": {"ok": None, "note": "not set up yet"}},
     }
+
+    # Garmin: daily health (primary for sleep, HRV, resting HR, stress, Body Battery, calories)
+    if fetch_garmin or envload.get("GARMIN_API_KEY", required=False):
+        g_days = 3 if days == 10 else days
+        try:
+            got_g = (fetch_garmin or garmin_sync.fetch)(g_days)
+            data["garmin"] = merge_well(data.get("garmin", {}), got_g["days"])
+            errs = got_g.get("errors", {})
+            status["sources"]["garmin"] = {"ok": not errs or len(errs) < len(garmin_sync.ENDPOINTS)}
+            if errs:
+                status["sources"]["garmin"]["partial"] = sorted(errs)
+            print(f"Garmin: {len(got_g['days'])} days" + (f"; failed: {', '.join(f'{k} ({v})' for k, v in sorted(errs.items()))}" if errs else ""))
+            if os.environ.get("SHOW_FIELD_NAMES") == "1":  # names only, never values
+                for ep, names in sorted(got_g.get("present", {}).items()):
+                    print(f"Garmin field names [{ep}]: " + " ".join(names))
+        except garmin_sync.GarminError as e:
+            status["sources"]["garmin"] = {"ok": False, "error": str(e)}
+            print(f"Garmin failed: {e}")
 
     # Intervals: activities + wellness
     try:
@@ -155,7 +174,7 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None):
         _write_json(site / "streams.enc.json", box.encrypt(streams))
     status["changed"] = data_changed or streams_changed
     _write_json(site / "status.json", status)
-    print(f"Stored: {len(data['acts'])} activities, {len(data['well'])} wellness days, "
+    print(f"Stored: {len(data['acts'])} activities, {len(data['well'])} wellness days, {len(data.get('garmin', {}))} Garmin days, "
           f"{sum(1 for v in streams.values() if v)} streams; changed={status['changed']}")
     return status
 

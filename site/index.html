@@ -334,7 +334,14 @@ function parseActs(acts, ids) {
 function open(data, key) {
   S.data = data; S.key = key;
   S.acts = parseActs(data.acts || {}, data.ids || {});
-  S.well = data.well || {};
+  S.well = JSON.parse(JSON.stringify(data.well || {}));
+  // Garmin is the primary source for daily health; Intervals fills the gaps
+  for (const [d, g] of Object.entries(data.garmin || {})) {
+    const w = (S.well[d] = S.well[d] || {});
+    const map = { rhr: "rhr", hrv: "hrv", sleep_h: "sleep", sleep_score: "ss" };
+    for (const [gk, wk] of Object.entries(map)) if (g[gk] != null) w[wk] = g[gk];
+    for (const k of ["bb_max", "bb_min", "bb_wake", "stress", "kcal", "kcal_act", "steps", "deep_h", "rem_h", "hrv_status"]) if (g[k] != null) w[k] = g[k];
+  }
   S.days = Object.keys(S.well).sort();
   document.querySelector('meta[name="theme-color"]').content = "#ffffff";
   $("lock").classList.add("hidden"); $("app").classList.remove("hidden"); $("tabbar").classList.remove("hidden");
@@ -490,11 +497,22 @@ function viewHome() {
     ${tile("bolt", "שינוי כושר", ramp == null ? "–" : (ramp > 0 ? "+" : "") + ramp.toFixed(1), "CTL מול לפני שבוע")}
   </div>
 
+  ${dayTiles()}
   <div class="sec"><h2>השבוע</h2></div>
   <div class="tiles">
     ${tile("clock", "זמן אימון", wk.min ? hm(wk.min).replace(" שע׳", "").replace(" דק׳", "′") : "0", `${wk.count} אימונים · עומס ${Math.round(wk.load)}`)}
     ${tile("route", "מרחק", wk.km.toFixed(1), delta(wk.km, prev.km, x => x.toFixed(1) + " ק״מ"))}
   </div>`;
+}
+function dayTiles() {
+  const bb = lastWell("bb_wake") || lastWell("bb_max"), st = lastWell("stress"), kc = lastWell("kcal"), sp = lastWell("steps");
+  if (!bb && !st && !kc && !sp) return "";
+  const when = x => x ? (x.day === dayKey(new Date()) ? "היום" : fmtShort(new Date(x.day))) : "";
+  return `<div class="sec"><h2>היום</h2></div><div class="tiles">
+    ${bb ? tile("bolt", "Body Battery", bb.v, lastWell("bb_wake") ? "בהתעוררות" : "שיא יומי") : ""}
+    ${st ? tile("wave", "סטרס ממוצע", st.v, when(st)) : ""}
+    ${kc ? tile("flame", "קלוריות", Math.round(kc.v).toLocaleString("he-IL"), when(kc)) : ""}
+    ${sp ? tile("route", "צעדים", Math.round(sp.v).toLocaleString("he-IL"), when(sp)) : ""}</div>`;
 }
 function tile(icon, k, v, d) {
   return `<div class="tile"><div class="k"><span class="ic">${ic(icon)}</span>${k}</div><div class="v num">${esc(v)}</div><div class="d">${esc(d)}</div></div>`;

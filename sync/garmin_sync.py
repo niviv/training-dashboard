@@ -1,0 +1,236 @@
+"""Daily health data from the official Garmin Connect Personal API.
+
+Garmin is the primary source for daily calories, steps, resting HR, stress, Body Battery, sleep and
+overnight HRV (Intervals is the backup). Workouts are NOT imported from Garmin: they come from Intervals.
+
+Auth (from Garmin's official client, github.com/garmin/connect-personal-api-python):
+  POST https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token
+       Authorization: ApiKey <key>   ->  response body is the bearer token (JWT text), valid up to 24 h
+  then GET <endpoint> with Authorization: Bearer <token>
+Env: GARMIN_API_KEY (Garmin Connect web: Profile & Account -> Account Settings -> Personal API Key).
+Standard library only. Prints nothing about values (public logs).
+"""
+import json
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import date, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import envload  # noqa: E402
+
+BASE = "https://personal.connectapi.garmin.com"
+TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token"
+USER_AGENT = "training-dashboard/1.0"
+
+# (name, path template, style, max days per request)
+#   style "range-params": ?startDate=&endDate=   "range-path": /{start}/{end}
+ENDPOINTS = [
+    ("summary", "/usersummary-service/v2/dailysummaries", "range-params", 28),
+    ("sleep", "/sleep-service/sleep/dailySleepSummariesByDate", "range-params", 31),
+    ("hrv", "/hrv-service/hrv/daily/{start}/{end}", "range-path", 28),
+    ("bb", "/wellness-service/wellness/bodyBattery/reports/daily", "range-params", 31),
+    ("stress", "/usersummary-service/stats/stress/daily/{start}/{end}", "range-path", 28),
+]
+
+# Our short name -> candidate Garmin field paths (dotted for nested). First non-empty wins.
+FIELDS = {
+    "summary": {
+        "kcal": ["totalKilocalories", "totalCalories"],
+        "kcal_act": ["activeKilocalories", "activeCalories"],
+        "kcal_bmr": ["bmrKilocalories", "bmrCalories"],
+        "steps": ["totalSteps", "steps", "totalStepCount"],
+        "rhr": ["restingHeartRate", "restingHeartRateValue"],
+        "stress": ["averageStressLevel", "avgStressLevel", "overallStressLevel"],
+        "bb_max": ["bodyBatteryHighestValue", "bodyBatteryHighValue"],
+        "bb_min": ["bodyBatteryLowestValue", "bodyBatteryLowValue"],
+        "bb_wake": ["bodyBatteryAtWakeTime", "bodyBatteryWakeValue"],
+    },
+    "sleep": {
+        "sleep_s": ["sleepTimeSeconds", "totalSleepSeconds", "sleepingSeconds", "dailySleepDTO.sleepTimeSeconds"],
+        "deep_s": ["deepSleepSeconds", "dailySleepDTO.deepSleepSeconds"],
+        "light_s": ["lightSleepSeconds", "dailySleepDTO.lightSleepSeconds"],
+        "rem_s": ["remSleepSeconds", "dailySleepDTO.remSleepSeconds"],
+        "awake_s": ["awakeSleepSeconds", "dailySleepDTO.awakeSleepSeconds"],
+        "sleep_score": ["sleepScores.overall.value", "overallSleepScore", "sleepScore", "dailySleepDTO.sleepScores.overall.value"],
+    },
+    "hrv": {
+        "hrv": ["lastNightAvg", "lastNightAverage", "hrvSummary.lastNightAvg"],
+        "hrv_week": ["weeklyAvg", "hrvSummary.weeklyAvg"],
+        "hrv_status": ["status", "hrvSummary.status"],
+    },
+    "bb": {
+        "bb_max": ["highestValue", "maxValue", "bodyBatteryHighestValue", "charged"],
+        "bb_min": ["lowestValue", "minValue", "bodyBatteryLowestValue"],
+    },
+    "stress": {
+        "stress": ["values.overallStressLevel", "overallStressLevel", "averageStressLevel", "value"],
+    },
+}
+DATE_KEYS = ["calendarDate", "date", "summaryDate", "startDate", "sleepStartDate", "statisticsStartDate", "dailySleepDTO.calendarDate"]
+
+
+class GarminError(Exception):
+    pass
+
+
+def _http(method, url, headers, retries=3):
+    req = urllib.request.Request(url, method=method, headers={**headers, "User-Agent": USER_AGENT})
+    for attempt in range(1, retries + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return resp.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                raise GarminError(f"HTTP {e.code} (key refused or expired)")
+            if (e.code == 429 or e.code >= 500) and attempt < retries:
+                time.sleep(5 * attempt)
+                continue
+            raise GarminError(f"HTTP {e.code} on {urllib.parse.urlsplit(url).path}")
+        except (urllib.error.URLError, TimeoutError) as e:
+            if attempt < retries:
+                time.sleep(3 * attempt)
+                continue
+            raise GarminError(f"network error: {getattr(e, 'reason', e)}")
+
+
+def get_token(api_key):
+    tok = _http("POST", BASE + TOKEN_PATH, {"Authorization": f"ApiKey {api_key}", "Accept": "*/*"}).strip()
+    if tok.startswith("{"):  # tolerate a JSON wrapper, in case the format changes
+        obj = json.loads(tok)
+        tok = obj.get("access_token") or obj.get("accessToken") or obj.get("token") or ""
+    if not tok:
+        raise GarminError("empty token response")
+    return tok
+
+
+def dig(obj, path):
+    for part in path.split("."):
+        if not isinstance(obj, dict):
+            return None
+        obj = obj.get(part)
+    return obj
+
+
+def pick(obj, candidates):
+    for c in candidates:
+        v = dig(obj, c)
+        if v not in (None, "", [], {}):
+            return v
+    return None
+
+
+def records(payload):
+    """Find the list of per-day records in a response of unknown shape."""
+    if isinstance(payload, list):
+        if payload and all(isinstance(x, dict) for x in payload):
+            return payload
+        return []
+    if isinstance(payload, dict):
+        for v in payload.values():
+            if isinstance(v, list) and v and all(isinstance(x, dict) for x in v):
+                return v
+        for v in payload.values():
+            if isinstance(v, dict):
+                r = records(v)
+                if r:
+                    return r
+        return [payload] if pick(payload, DATE_KEYS) else []
+    return []
+
+
+def flat_keys(rec, prefix="", depth=3):
+    out = []
+    for k, v in rec.items():
+        name = prefix + k
+        if isinstance(v, dict) and depth > 1:
+            out += flat_keys(v, name + ".", depth - 1)
+        elif v not in (None, "", [], {}):
+            out.append(name)
+    return out
+
+
+def shape(name, payload):
+    """Turn one endpoint's payload into {date: {field: value}}."""
+    out = {}
+    for rec in records(payload):
+        day = pick(rec, DATE_KEYS)
+        if not day:
+            continue
+        day = str(day)[:10]
+        vals = {}
+        for short, cands in FIELDS[name].items():
+            v = pick(rec, cands)
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                vals[short] = round(v, 1) if isinstance(v, float) else v
+            elif isinstance(v, str) and short.endswith("status"):
+                vals[short] = v
+        if vals:
+            out.setdefault(day, {}).update(vals)
+    return out
+
+
+def finish_day(v):
+    """Convert seconds to hours and drop sentinel values (Garmin uses -1 / -2 for 'no data')."""
+    out = {}
+    for k, x in v.items():
+        if isinstance(x, (int, float)) and x < 0:
+            continue
+        if k.endswith("_s"):
+            out[k[:-2] + "_h"] = round(x / 3600, 2)
+        else:
+            out[k] = x
+    return out
+
+
+def windows(start, end, size):
+    s = start
+    while s <= end:
+        e = min(end, s + timedelta(days=size - 1))
+        yield s, e
+        s = e + timedelta(days=1)
+
+
+def fetch(days, api_key=None, getter=None):
+    """Return {"days": {date: {...}}, "errors": {endpoint: msg}, "present": {endpoint: [field names]}}."""
+    if getter is None:
+        api_key = api_key or envload.get("GARMIN_API_KEY")
+        token = get_token(api_key)
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+
+        def getter(path, params):
+            q = ("?" + urllib.parse.urlencode(params)) if params else ""
+            text = _http("GET", BASE + path + q, headers)
+            return json.loads(text) if text.strip() else None
+
+    end = date.today()
+    start = end - timedelta(days=max(1, days) - 1)
+    result, errors, present = {}, {}, {}
+    for name, tpl, style, size in ENDPOINTS:
+        try:
+            for s, e in windows(start, end, size):
+                if style == "range-params":
+                    payload = getter(tpl, {"startDate": s.isoformat(), "endDate": e.isoformat()})
+                else:
+                    payload = getter(tpl.format(start=s.isoformat(), end=e.isoformat()), None)
+                recs = records(payload)
+                if recs and name not in present:
+                    present[name] = sorted(set(flat_keys(recs[0])))
+                for day, vals in shape(name, payload).items():
+                    result.setdefault(day, {}).update({k: v for k, v in vals.items() if k not in result.get(day, {})})
+        except GarminError as e:
+            errors[name] = str(e)
+        except (ValueError, TypeError) as e:
+            errors[name] = f"unexpected response: {type(e).__name__}"
+    days_out = {d: finish_day(v) for d, v in result.items()}
+    return {"days": {d: v for d, v in days_out.items() if v}, "errors": errors, "present": present}
+
+
+if __name__ == "__main__":
+    import os
+    if os.environ.get("GITHUB_ACTIONS"):
+        raise SystemExit("Refusing to print health data in public CI logs. Use build.py.")
+    print(json.dumps(fetch(int(sys.argv[1]) if len(sys.argv) > 1 else 3), ensure_ascii=False, indent=1))

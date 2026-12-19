@@ -51,11 +51,13 @@ jobs:
         run: |
           python sync/test_build.py
           python sync/test_notify.py
+          python sync/test_garmin.py
 
       - name: Build
         env:
           INTERVALS_API_KEY: ${{ secrets.INTERVALS_API_KEY }}
           INTERVALS_ATHLETE_ID: ${{ secrets.INTERVALS_ATHLETE_ID }}
+          GARMIN_API_KEY: ${{ secrets.GARMIN_API_KEY }}
           DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
           RESET_DATA: ${{ inputs.reset && '1' || '' }}
           SHOW_FIELD_NAMES: ${{ inputs.show_fields && '1' || '' }}

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>הדרכת קיצור דרך Apple Health</title>
+<meta name="claude:search" content="מדריך צעד אחר צעד לבניית קיצור דרך באייפון ששולח נתוני Apple Health (צעדים, דופק מנוחה, HRV, שינה, משקל) ל-GitHub פעם ביום. כולל יצירת טוקן, כל פעולה בקיצורי הדרך עם כפתורי העתקה, אוטומציה יומית ופתרון תקלות. רשימת משימות עם התקדמות, בסגנון כרטיסי פעולה של אפליקציית Shortcuts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f2f4f8,#0c1322);--card:light-dark(#ffffff,#16203a);--ink:light-dark(#0b1b3a,#eef2fa);--ink2:light-dark(#4f5d77,#a9b6cf);
+--line:light-dark(#e1e6ef,#26324f);--blue:light-dark(#1f5fd6,#5b9bff);--hero:#0b2a66;--ok:light-dark(#17803d,#4fd38a);--chip:light-dark(#eef3ff,#1d2b4d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Heebo,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--blue)}
+.band{padding:28px max(5vw,16px)}
+.wrap{max-width:760px;margin:0 auto}
+header{background:linear-gradient(165deg,#1f86dc,#0b4f9f 55%,#062a66);color:#fff;padding-bottom:36px}
+header .top{display:flex;gap:18px;align-items:center}
+header svg.logo{width:64px;height:64px;flex:none;border-radius:16px;box-shadow:0 10px 24px rgba(0,0,0,.3)}
+h1{font-size:clamp(28px,6vw,42px);line-height:1.08;margin:0;font-weight:800}
+header p{margin:10px 0 0;color:#d6e4ff;max-width:60ch}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:22px;font-size:14px}
+.flow span{background:rgba(255,255,255,.14);border-radius:999px;padding:6px 12px;font-weight:600}
+.flow b{opacity:.7}
+.prog{margin-top:22px;background:rgba(255,255,255,.16);border-radius:999px;height:12px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:#5ad1ff;border-radius:999px;transition:width .3s}
+.progtxt{display:flex;justify-content:space-between;margin-top:8px;font-size:14px;color:#d6e4ff}
+.progtxt button{background:none;border:0;color:#d6e4ff;text-decoration:underline;font:inherit;cursor:pointer;min-height:44px;padding:0}
+nav.scroll{display:flex;gap:8px;position:sticky;top:0;z-index:5;background:var(--bg);padding:10px max(5vw,16px);border-bottom:1px solid var(--line)}
+nav.scroll a{flex:none;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600}
+h2{font-size:clamp(22px,4.5vw,30px);line-height:1.1;margin:8px 0 6px}
+.lead{color:var(--ink2);margin:0 0 18px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:start}
+.step.done{opacity:.62}
+.tick{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:transparent;display:grid;place-items:center;cursor:pointer;color:transparent;grid-row:span 2}
+.tick svg{width:22px;height:22px}
+.done .tick{background:var(--ok);border-color:var(--ok);color:#fff}
+.tick:focus-visible,.copy:focus-visible,nav a:focus-visible,.btn:focus-visible{outline:3px solid #5ad1ff;outline-offset:2px}
+.st{font-weight:700;font-size:17px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:44px}
+.ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:#fff;flex:none}
+.ic svg{width:19px;height:19px}
+.he{font-weight:500;color:var(--ink2);font-size:14px}
+.body{color:var(--ink2);font-size:15px}
+.rows{display:grid;gap:6px;margin-top:8px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;background:var(--bg);border-radius:12px;padding:8px 10px;font-size:14px}
+.row .k{color:var(--ink2);min-width:7.5em}
+.copy{display:inline-flex;align-items:center;gap:6px;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px 10px;min-height:40px;font:600 14px/1.2 ui-monospace,Menlo,monospace;direction:ltr;cursor:pointer;max-width:100%;overflow-wrap:anywhere;text-align:left}
+.copy svg{width:15px;height:15px;flex:none}
+.copy.ok{border-color:var(--ok);color:var(--ok)}
+.note{background:var(--chip);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--ink2);margin:6px 0 16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;background:var(--blue);color:#fff;text-decoration:none;border-radius:12px;padding:10px 16px;font-weight:700;margin-top:10px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;font:13px/1.5 ui-monospace,Menlo,monospace;direction:ltr;text-align:left;margin:8px 0}
+.dict{display:grid;gap:4px;margin-top:8px;direction:ltr;text-align:left;font:14px/1.4 ui-monospace,Menlo,monospace}
+.dict div{background:var(--bg);border-radius:10px;padding:6px 10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.dict .t{color:var(--ink2);font-family:Heebo,sans-serif;direction:rtl}
+.dict .in{margin-left:22px}
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin-bottom:10px}
+summary{font-weight:700;cursor:pointer;min-height:32px}
+footer{color:var(--ink2);font-size:14px}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap">
+    <div class="top">
+      <svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><defs><radialGradient id="bg" cx="50%" cy="0%" r="110%"><stop offset="0" stop-color="#1f86dc"/><stop offset=".5" stop-color="#0a4f9f"/><stop offset="1" stop-color="#062a66"/></radialGradient></defs><rect width="512" height="512" fill="url(#bg)"/><rect x="190" y="64" width="132" height="100" rx="26" fill="#fff" fill-opacity=".32"/><rect x="190" y="348" width="132" height="100" rx="26" fill="#fff" fill-opacity=".32"/><rect x="132" y="132" width="248" height="248" rx="70" fill="#fff"/><rect x="156" y="156" width="200" height="200" rx="50" fill="#0b2554"/><g fill="none" stroke="#5ad1ff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M276 228l-26 52M268 244l28 16 14-20M268 244l-30 8-12-16M250 280l32 14-6 32M250 280l-22 28-26-4"/></g><circle cx="290" cy="203" r="17" fill="#5ad1ff"/></svg>
+      <h1>Apple Health<br>לדשבורד, פעם ביום</h1>
+    </div>
+    <p>קיצור דרך שקורא מ-Health את נתוני אתמול ואת השינה של הלילה, ושולח אותם ל-GitHub. שם הם מוצפנים ונכנסים לאפליקציה. כ-15 דקות, פעם אחת.</p>
+    <div class="flow" aria-label="מסלול הנתונים"><span>Health</span><b>←</b><span>קיצור דרך</span><b>←</b><span>GitHub</span><b>←</b><span>האפליקציה</span></div>
+    <div class="prog" role="progressbar" aria-label="התקדמות" aria-valuemin="0" aria-valuemax="100" id="prog"><i id="bar"></i></div>
+    <div class="progtxt"><span id="progtxt">0 מתוך 0 שלבים</span><button type="button" id="reset">איפוס סימונים</button></div>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="חלקי ההדרכה">
+  <a href="#token">1 · טוקן</a><a href="#shortcut">2 · קיצור הדרך</a><a href="#auto">3 · אוטומציה</a><a href="#test">4 · בדיקה</a><a href="#help">תקלות</a>
+</nav>
+
+<main class="band"><div class="wrap">
+
+<section id="token">
+  <h2>טוקן GitHub</h2>
+  <p class="lead">הטוקן הוא "מפתח" שמאפשר לקיצור הדרך לשלוח לריפו הזה, ורק לו. הוא נשמר רק באייפון, בתוך קיצור הדרך.</p>
+  <div id="s-token"></div>
+  <a class="btn" href="https://github.com/settings/personal-access-tokens/new">פתיחת דף יצירת הטוקן</a>
+</section>
+
+<section id="shortcut" style="margin-top:36px">
+  <h2>קיצור הדרך, פעולה אחרי פעולה</h2>
+  <p class="lead">באפליקציית Shortcuts (קיצורים): + ← קיצור דרך חדש, בשם <b>בריאות לדשבורד</b>. מוסיפים פעולות דרך שורת החיפוש למטה. השמות בעברית בערך כפי שמופיעים באייפון בעברית.</p>
+  <div class="note">טיפ: אחרי כל פעולה, לחיצה ארוכה על התוצאה שלה ← Rename (שינוי שם) נותנת לה שם. כך קל לבחור אותה בהמשך.</div>
+  <div id="s-short"></div>
+</section>
+
+<section id="auto" style="margin-top:36px">
+  <h2>אוטומציה יומית</h2>
+  <p class="lead">כדי שקיצור הדרך ירוץ לבד כל בוקר, בלי לגעת.</p>
+  <div id="s-auto"></div>
+</section>
+
+<section id="test" style="margin-top:36px">
+  <h2>בדיקה</h2>
+  <p class="lead">ככה נראה מה שנשלח. המספרים כאן לדוגמה בלבד.</p>
+  <pre id="sample"></pre>
+  <div id="s-test"></div>
+  <a class="btn" href="https://github.com/niviv/training-dashboard/actions/workflows/apple.yml">פתיחת הריצות של apple-health</a>
+</section>
+
+<section id="help" style="margin-top:36px">
+  <h2>תקלות נפוצות</h2>
+  <div id="faq"></div>
+</section>
+
+<footer style="margin-top:32px">הערכים נבדקים בצד של GitHub מול טווח סביר, ומה שחסר או לא הגיוני פשוט נשמט. הלוג הציבורי מציג רק שמות שדות, אף פעם לא ערכים.</footer>
+</div></main>
+
+<script>
+{
+const I = {
+  check: '<path d="M5 12l5 5 9-10"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
+  cal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  sigma: '<path d="M18 5H6l6 7-6 7h12"/>',
+  moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
+  dict: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3.5 3 13.5 0 17M12 3.5c-3 3.5-3 13.5 0 17"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  play: '<path d="M8 5l11 7-11 7z"/>'
+};
+const C = { date: '#ff5a4f', health: '#ff3b6b', math: '#6b7a90', web: '#1f6fe0', dict: '#f29a1d', key: '#0b2a66', auto: '#7a5af8' };
+const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const cp = v => `<button type="button" class="copy" data-copy="${esc(v)}">${svg('copy')}<span>${esc(v)}</span></button>`;
+const row = (k, v) => `<div class="row"><span class="k">${k}</span>${v}</div>`;
+
+const TOKEN = [
+  { id: 't1', ic: 'key', c: 'key', t: 'Fine-grained token חדש', b: 'בדף שנפתח מהכפתור למטה. אם GitHub מבקש להתחבר, להתחבר.' },
+  { id: 't2', ic: 'key', c: 'key', t: 'שם ותוקף', rows: [row('Token name', cp('iphone-health')), row('Expiration', 'שנה (365 ימים)')] },
+  { id: 't3', ic: 'key', c: 'key', t: 'גישה לריפו אחד בלבד', rows: [row('Repository access', 'Only select repositories'), row('לבחור', cp('training-dashboard'))] },
+  { id: 't4', ic: 'key', c: 'key', t: 'הרשאה אחת', rows: [row('Repository permissions', 'Contents ← Read and write'), row('כל השאר', 'No access, להשאיר')] },
+  { id: 't5', ic: 'key', c: 'key', t: 'Generate token ← להעתיק', b: 'הטוקן מוצג פעם אחת. להדביק אותו מיד בפעולה 12 של קיצור הדרך (או לשמור זמנית בפתקים ולמחוק אחר כך). לא לשלוח אותו לאף אחד, גם לא בצ׳אט.' }
+];
+
+const SHORT = [
+  { id: 'a1', ic: 'cal', c: 'date', t: 'Date', he: 'תאריך', rows: [row('ערך', 'Current Date (תאריך נוכחי)')] },
+  { id: 'a2', ic: 'cal', c: 'date', t: 'Adjust Date', he: 'התאמת תאריך', rows: [row('פעולה', 'Subtract (הפחתה) · 1 · days'), row('שם התוצאה', cp('אתמול'))] },
+  { id: 'a3', ic: 'cal', c: 'date', t: 'Format Date', he: 'עיצוב תאריך', b: 'על התוצאה "אתמול".', rows: [row('Date Format', 'Custom (מותאם)'), row('Format String', cp('yyyy-MM-dd')), row('שם התוצאה', cp('תאריך אתמול'))] },
+  { id: 'a4', ic: 'cal', c: 'date', t: 'Format Date', he: 'עיצוב תאריך', b: 'על Current Date.', rows: [row('Format String', cp('yyyy-MM-dd')), row('שם התוצאה', cp('תאריך היום'))] },
+  { id: 'a5', ic: 'heart', c: 'health', t: 'Find Health Samples + Calculate Statistics', he: 'מציאת דגימות בריאות + חישוב סטטיסטיקה', rows: [row('Type', 'Steps (צעדים)'), row('תנאי', 'Start Date · is · אתמול'), row('Statistics', 'Sum (סכום)'), row('שם התוצאה', cp('צעדים'))] },
+  { id: 'a6', ic: 'heart', c: 'health', t: 'אותו זוג פעולות', he: 'קלוריות פעילות', rows: [row('Type', 'Active Energy (אנרגיה פעילה)'), row('תנאי', 'Start Date · is · אתמול'), row('Statistics', 'Sum'), row('שם התוצאה', cp('קלוריות'))] },
+  { id: 'a7', ic: 'heart', c: 'health', t: 'אותו זוג פעולות', he: 'דופק מנוחה', rows: [row('Type', 'Resting Heart Rate (דופק במנוחה)'), row('תנאי', 'Start Date · is · אתמול'), row('Statistics', 'Average (ממוצע)'), row('שם התוצאה', cp('דופק מנוחה'))] },
+  { id: 'a8', ic: 'heart', c: 'health', t: 'אותו זוג פעולות', he: 'HRV', rows: [row('Type', 'Heart Rate Variability (שונות דופק)'), row('תנאי', 'Start Date · is · אתמול'), row('Statistics', 'Average'), row('שם התוצאה', cp('HRV'))] },
+  { id: 'a9', ic: 'heart', c: 'health', t: 'Find Health Samples + Get Details', he: 'משקל אחרון', rows: [row('Type', 'Weight (משקל)'), row('תנאי', 'Start Date · is in the last · 7 days'), row('Sort / Limit', 'Start Date · Latest First · Limit 1'), row('Get Details', 'Value (ערך)'), row('שם התוצאה', cp('משקל'))] },
+  { id: 'a10', ic: 'moon', c: 'health', t: 'Find Health Samples ← Get Details ← Calculate Statistics', he: 'שינה של הלילה', rows: [row('Type', 'Sleep Analysis (ניתוח שינה)'), row('תנאי 1', 'End Date · is today'), row('תנאי 2', 'Value · is not · In Bed'), row('תנאי 3', 'Value · is not · Awake'), row('Get Details', 'Duration (משך)'), row('Statistics', 'Sum'), row('שם התוצאה', cp('שינה'))], b: 'אם אין לך שעון Apple, השינה מגיעה מ-Garmin. אפשר לדלג על הפעולה הזו ולהשאיר את sleep_h ריק.' },
+  { id: 'a11', ic: 'dict', c: 'dict', t: 'Dictionary', he: 'מילון', b: 'שלושה מפתחות. day ו-night הם מילונים בתוך המילון: בוחרים סוג Dictionary ומוסיפים בתוכם שדות.', dict: true },
+  { id: 'a12', ic: 'globe', c: 'web', t: 'Get Contents of URL', he: 'קבלת תוכן של URL', rows: [
+      row('URL', cp('https://api.github.com/repos/niviv/training-dashboard/dispatches')),
+      row('Method', cp('POST')),
+      row('Header 1', cp('Authorization') + ' = ' + cp('Bearer ') + '<span class="he">ואחרי הרווח, הטוקן</span>'),
+      row('Header 2', cp('Accept') + ' = ' + cp('application/vnd.github+json')),
+      row('Request Body', 'JSON'),
+      row('שדה 1 (Text)', cp('event_type') + ' = ' + cp('apple_health')),
+      row('שדה 2 (Dictionary)', cp('client_payload') + ' = <span class="he">המילון מפעולה 11</span>')
+    ] }
+];
+
+const AUTO = [
+  { id: 'u1', ic: 'clock', c: 'auto', t: 'Automation ← +', he: 'אוטומציה ← אוטומציה חדשה', rows: [row('טריגר', 'Time of Day (שעה ביום)'), row('שעה', '09:00 · Daily (כל יום)')] },
+  { id: 'u2', ic: 'clock', c: 'auto', t: 'Run Immediately', he: 'הפעלה מיידית', b: 'בלי אישור לפני הרצה, ובלי התראה. לבחור את הקיצור "בריאות לדשבורד".' }
+];
+
+const TEST = [
+  { id: 'v1', ic: 'play', c: 'web', t: 'להריץ ידנית פעם אחת', b: 'לחיצה על קיצור הדרך. בפעם הראשונה iOS שואל אם לאפשר גישה ל-Health ול-api.github.com: לאשר הכול. תשובה ריקה = הצלחה.' },
+  { id: 'v2', ic: 'globe', c: 'web', t: 'ריצה ירוקה ב-GitHub', b: 'בדף הריצות של apple-health (כפתור למטה) מופיעה ריצה חדשה תוך דקה. בלוג: "Apple Health: 2 day(s), fields: ..."' },
+  { id: 'v3', ic: 'check', c: 'auto', t: 'באפליקציה, אחרי הסנכרון הבא', b: 'עד חצי שעה. לשונית עוד: "Apple Health · תקין" ו"השוואת מקורות" מול Garmin.' }
+];
+
+const FAQ = [
+  ['תשובה 401 / Bad credentials', 'הטוקן לא הודבק נכון. ב-Header צריך להיות בדיוק Bearer, רווח, ואז הטוקן, בלי רווח נוסף או שורה חדשה.'],
+  ['תשובה 404 / Not Found', 'כתובת שגויה, או שהטוקן לא קיבל גישה לריפו training-dashboard, או שחסרה ההרשאה Contents: Read and write.'],
+  ['תשובה 422', 'הגוף לא בפורמט הנכון: Request Body חייב להיות JSON, עם event_type כטקסט ו-client_payload כמילון.'],
+  ['הריצה ב-GitHub אדומה: Nothing usable in the payload', 'הנתונים הגיעו, אבל בלי תאריך תקין. לבדוק שבפעולות 3 ו-4 הפורמט הוא yyyy-MM-dd בדיוק (MM גדולות).'],
+  ['חלק מהשדות חסרים', 'תקין. שדה בלי נתונים (למשל משקל, או שינה בלי Apple Watch) פשוט נשמט, ושאר הנתונים נשמרים.'],
+  ['האוטומציה לא רצה', 'לוודא שנבחר "הפעלה מיידית". בלי זה, iOS שולח התראה ומחכה ללחיצה.'],
+  ['הטוקן פג אחרי שנה', 'ליצור טוקן חדש (חלק 1) ולהחליף אותו ב-Header של פעולה 12. שום דבר אחר לא משתנה.']
+];
+
+let done = {};
+try { done = JSON.parse(localStorage.getItem('sg-done') || '{}'); } catch (e) { done = {}; }
+const save = () => { try { localStorage.setItem('sg-done', JSON.stringify(done)); } catch (e) {} };
+
+const dictHTML = () => `<div class="dict">
+  <div><span>v</span><span class="t">Number · 1</span></div>
+  <div><span>day</span><span class="t">Dictionary</span></div>
+  ${[['date', 'תאריך אתמול'], ['steps', 'צעדים'], ['active_kcal', 'קלוריות'], ['rhr', 'דופק מנוחה'], ['hrv_sdnn', 'HRV'], ['weight', 'משקל']].map(([k, v]) => `<div class="in">${cp(k)}<span class="t">${v}</span></div>`).join('')}
+  <div><span>night</span><span class="t">Dictionary</span></div>
+  ${[['date', 'תאריך היום'], ['sleep_h', 'שינה']].map(([k, v]) => `<div class="in">${cp(k)}<span class="t">${v}</span></div>`).join('')}
+</div>`;
+
+const stepHTML = (s, n) => `<div class="step ${done[s.id] ? 'done' : ''}" id="${s.id}">
+  <button type="button" class="tick" data-id="${s.id}" aria-pressed="${!!done[s.id]}" aria-label="סימון שלב ${n} כבוצע">${svg('check')}</button>
+  <div class="st"><span class="ic" style="background:${C[s.c]}">${svg(s.ic)}</span><span><bdi>${n}.</bdi> ${s.t}</span>${s.he ? `<span class="he">${s.he}</span>` : ''}</div>
+  <div>${s.b ? `<div class="body">${s.b}</div>` : ''}${s.rows ? `<div class="rows">${s.rows.join('')}</div>` : ''}${s.dict ? dictHTML() : ''}</div>
+</div>`;
+
+const ALL = [...TOKEN, ...SHORT, ...AUTO, ...TEST];
+const render = () => {
+  document.getElementById('s-token').innerHTML = TOKEN.map((s, i) => stepHTML(s, i + 1)).join('');
+  document.getElementById('s-short').innerHTML = SHORT.map((s, i) => stepHTML(s, i + 1)).join('');
+  document.getElementById('s-auto').innerHTML = AUTO.map((s, i) => stepHTML(s, i + 1)).join('');
+  document.getElementById('s-test').innerHTML = TEST.map((s, i) => stepHTML(s, i + 1)).join('');
+  progress();
+};
+const progress = () => {
+  const n = ALL.filter(s => done[s.id]).length, pct = Math.round(n / ALL.length * 100);
+  document.getElementById('bar').style.width = pct + '%';
+  document.getElementById('prog').setAttribute('aria-valuenow', pct);
+  document.getElementById('progtxt').textContent = n === ALL.length ? 'הכול בוצע. אפשר לסגור.' : `${n} מתוך ${ALL.length} שלבים`;
+};
+
+document.getElementById('sample').textContent = JSON.stringify({ event_type: 'apple_health', client_payload: { v: 1,
+  day: { date: '2026-12-18', steps: 11461, active_kcal: 452, rhr: 49, hrv_sdnn: 52, weight: 73.4 },
+  night: { date: '2026-12-19', sleep_h: 7.6 } } }, null, 2);
+document.getElementById('faq').innerHTML = FAQ.map(([q, a]) => `<details><summary>${q}</summary><p class="body">${a}</p></details>`).join('');
+
+document.addEventListener('click', async e => {
+  const t = e.target.closest('.tick');
+  if (t) { const id = t.dataset.id; done[id] = !done[id]; if (!done[id]) delete done[id]; save();
+    const el = document.getElementById(id); el.classList.toggle('done', !!done[id]); t.setAttribute('aria-pressed', !!done[id]); progress(); return; }
+  const c = e.target.closest('.copy');
+  if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); c.classList.add('ok'); c.querySelector('span').textContent = 'הועתק ✓';
+      setTimeout(() => { c.classList.remove('ok'); c.querySelector('span').textContent = c.dataset.copy; }, 1400); }
+    catch (err) { const r = document.createRange(); r.selectNodeContents(c.querySelector('span')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } }
+});
+document.getElementById('reset').addEventListener('click', () => { done = {}; save(); render(); });
+addEventListener('claude:export', e => e.detail.setRows('main', ALL.map(s => ({ שלב: s.t, בוצע: done[s.id] ? 'כן' : 'לא' }))));
+render();
+}
+</script>
+</body>
+</html>

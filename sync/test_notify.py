@@ -70,6 +70,41 @@ class Decide(unittest.TestCase):
         msgs, st = notify.decide(d, st, MORNING)
         self.assertEqual(msgs, [])
 
+    def test_morning_from_garmin_with_readiness(self):
+        d = {"acts": {}, "well": {}, "garmin": {}}
+        _, st = notify.decide(d, {}, MORNING)
+        d["garmin"] = {"2026-12-19": {"sleep_h": 7.4, "hrv": 63}}
+        d["readiness"] = {"2026-12-19": {"score": 78, "band": "high"}}
+        msgs, _ = notify.decide(d, st, MORNING)
+        self.assertEqual([k for k, _ in msgs], ["morning"])
+        self.assertTrue(msgs[0][1]["body"].startswith("מוכנות 78 (גבוה)"))
+        self.assertIn("שינה 7:24", msgs[0][1]["body"])
+
+    def test_alerts_once(self):
+        d = {"acts": {}, "well": {}, "garmin": {}}
+        _, st = notify.decide(d, {}, MORNING)
+        days = ["2026-12-19", "2026-12-18", "2026-12-17"]
+        d["readiness"] = {x: {"score": 40, "band": "low", "factors": {"hrv": {"v": 30}, "load": {"v": 20, "acwr": 1.62}}} for x in days}
+        status = {"sources": {"garmin": {"ok": False, "error": "HTTP 401 (key refused or expired)"}}}
+        msgs, st = notify.decide(d, st, MORNING, status)
+        kinds = [k for k, _ in msgs]
+        self.assertIn("alert_load", kinds)
+        self.assertIn("alert_hrv", kinds)
+        self.assertIn("alert_key_garmin", kinds)
+        msgs, st = notify.decide(d, st, MORNING, status)
+        self.assertEqual([k for k, _ in msgs if k.startswith("alert")], [])
+
+    def test_weekly_summary_on_sunday(self):
+        sunday = datetime(2026, 12, 20, 6, 0, tzinfo=timezone.utc)  # 08:00 in Israel
+        d = data_with([row("2026-12-15 18:00"), row("2026-12-17 07:00"), row("2026-12-09 07:00")])
+        _, st = notify.decide(d, {}, sunday)
+        msgs, st = notify.decide(d, st, sunday)
+        weekly = [m for k, m in msgs if k == "weekly"]
+        self.assertEqual(len(weekly), 1)
+        self.assertIn("2 אימונים", weekly[0]["body"])
+        msgs, _ = notify.decide(d, st, sunday)
+        self.assertEqual([k for k, _ in msgs if k == "weekly"], [])
+
     def test_no_morning_in_the_evening(self):
         d = data_with([], {})
         _, st = notify.decide(d, {}, EVENING)

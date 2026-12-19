@@ -247,6 +247,39 @@ def fetch(days, api_key=None, athlete=None):
             "gap_check": f"{gap_ok}/{len(pairs)}"}
 
 
+EVENT_CATS = {"WORKOUT", "RACE_A", "RACE_B", "RACE_C", "RACE"}
+
+
+def event_compact(e):
+    """A planned workout or race from the Intervals calendar, without its description."""
+    start = (e.get("start_date_local") or "")[:16].replace("T", " ")
+    if not start:
+        return None
+    minutes = e.get("moving_time") or e.get("time_target")
+    dist = e.get("distance") or e.get("distance_target")
+    return {k: v for k, v in {
+        "start": start,
+        "cat": str(e.get("category") or ""),
+        "name": (e.get("name") or "").strip()[:80],
+        "sport": SPORT.get(e.get("type") or "", "O"),
+        "min": round(minutes / 60) if minutes else None,
+        "km": round(dist / 1000, 1) if dist else None,
+        "load": round(e["icu_training_load"]) if e.get("icu_training_load") else None,
+    }.items() if v not in (None, "")}
+
+
+def fetch_events(days_ahead=21, api_key=None, athlete=None):
+    """Planned workouts and races from today on: [{start, cat, name, sport, min, km, load}] and field names."""
+    api_key = api_key or envload.get("INTERVALS_API_KEY")
+    athlete = athlete or envload.get("INTERVALS_ATHLETE_ID")
+    today = date.today()
+    params = {"oldest": today.isoformat(), "newest": (today + timedelta(days=days_ahead)).isoformat()}
+    raw = api_get(f"/athlete/{athlete}/events", params, api_key) or []
+    present = sorted({k for e in raw for k, v in e.items() if v not in (None, "", [], {})})
+    out = [c for c in (event_compact(e) for e in raw if str(e.get("category", "")).upper() in EVENT_CATS) if c]
+    return sorted(out, key=lambda e: e["start"]), present
+
+
 def fetch_streams(activity_id, api_key=None):
     data = api_get(
         f"/activity/{activity_id}/streams.json",

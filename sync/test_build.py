@@ -92,6 +92,24 @@ class Rows(unittest.TestCase):
         self.assertNotIn("w", d)
 
 
+class Events(unittest.TestCase):
+    def test_event_compact(self):
+        e = iv.event_compact({"start_date_local": "2026-12-21T07:00:00", "category": "WORKOUT", "name": "Tempo 10k",
+                              "type": "Run", "moving_time": 3300, "distance": 10000, "icu_training_load": 72.4,
+                              "description": "private notes"})
+        self.assertEqual(e, {"start": "2026-12-21 07:00", "cat": "WORKOUT", "name": "Tempo 10k", "sport": "R",
+                             "min": 55, "km": 10.0, "load": 72})
+
+    def test_build_stores_events(self):
+        os.environ["DASHBOARD_PASSWORD"] = PW
+        site = Path(tempfile.mkdtemp())
+        no_acts = lambda days: {"rows": {}, "ids": {}, "well": {}, "skipped_strava": 0}
+        ev = [{"start": "2026-12-21 07:00", "cat": "WORKOUT", "name": "Tempo", "sport": "R"}]
+        build.run(10, site=site, fetch=no_acts, fetch_streams=lambda i: {}, fetch_events=lambda: (ev, []))
+        env = json.loads((site / "data.enc.json").read_text(encoding="utf-8"))
+        self.assertEqual(crypto_box.Box(PW, *crypto_box.salt_of(env)).decrypt(env)["events"], ev)
+
+
 class Merge(unittest.TestCase):
     def test_new_wins_empty_keeps(self):
         self.assertEqual(build.merge_row("a|1|x", "a||y"), "a|1|y")

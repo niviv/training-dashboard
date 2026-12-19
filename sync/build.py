@@ -23,6 +23,7 @@ import crypto_box  # noqa: E402
 import envload  # noqa: E402
 import garmin_sync  # noqa: E402
 import intervals_sync  # noqa: E402
+import readiness  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
@@ -73,7 +74,7 @@ def load_store(site, password):
     """Return (box, data, streams). Reuses the stored salt so the browser can cache its key."""
     data_env = _read_json(site / "data.enc.json")
     streams_env = _read_json(site / "streams.enc.json")
-    empty_data = {"v": 1, "acts": {}, "ids": {}, "well": {}, "garmin": {}, "apple": {}}
+    empty_data = {"v": 1, "acts": {}, "ids": {}, "well": {}, "garmin": {}, "apple": {}, "readiness": {}}
     if not data_env:
         return crypto_box.Box(password), empty_data, {}
     salt, iters = crypto_box.salt_of(data_env)
@@ -94,7 +95,7 @@ def load_store(site, password):
     return box, data, streams
 
 
-def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=None):
+def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=None, fetch_events=None):
     fetch = fetch or intervals_sync.fetch
     fetch_streams = fetch_streams or intervals_sync.fetch_streams
     now = now or datetime.now(timezone.utc)
@@ -153,6 +154,17 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
         status["sources"]["intervals"] = {"ok": False, "error": str(e)}
         print(f"Intervals failed: {e}")
 
+    # Planned workouts and races (Intervals calendar); a failure here never fails the run
+    if status["sources"]["intervals"]["ok"] and (fetch_events or fetch is intervals_sync.fetch):
+        try:
+            events, ev_names = (fetch_events or intervals_sync.fetch_events)()
+            data["events"] = events
+            print(f"Planned: {len(events)} workouts/races in the next 3 weeks")
+            if os.environ.get("SHOW_FIELD_NAMES") == "1":
+                print("Event field names: " + " ".join(ev_names))
+        except intervals_sync.IntervalsError as e:
+            print(f"Planned workouts not fetched: {e}")
+
     # Streams for activities that do not have them yet (newest first, capped per run)
     missing = sorted((k for k in data["acts"] if k not in streams and data["ids"].get(k)), reverse=True)
     fetched = failed = 0
@@ -165,6 +177,12 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
             failed += 1
     if missing:
         print(f"Streams: fetched {fetched}, failed {failed}, still missing {max(0, len(missing) - fetched)}")
+
+    # Readiness for the last 60 days (as of 07:00 each day, so it only changes when its inputs do)
+    data["readiness"] = readiness.compute_range(data, readiness.local_today().isoformat(), 60)
+    if data["readiness"]:
+        last = max(data["readiness"])
+        print(f"Readiness: {len(data['readiness'])} days, latest {last} ({data['readiness'][last]['band']})")
 
     data_changed = data != old_data
     streams_changed = set(streams) != old_streams_keys

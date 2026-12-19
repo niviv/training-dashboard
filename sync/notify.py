@@ -24,6 +24,7 @@ import build  # noqa: E402
 import crypto_box  # noqa: E402
 import envload  # noqa: E402
 import intervals_sync  # noqa: E402
+import readiness  # noqa: E402
 
 TZ = ZoneInfo("Asia/Jerusalem")
 STATE = build.ROOT / "state" / "notify.enc.json"
@@ -85,9 +86,18 @@ def form_text(tsb):
     return "עומס גבוה, כדאי להתאושש"
 
 
-def morning_message(well, today):
-    w = well.get(today, {})
+BAND_HE = {"prime": "שיא", "high": "גבוה", "moderate": "בינוני", "low": "נמוך", "poor": "חלש"}
+
+
+def morning_message(well, today, ready=None, view=None):
+    w = dict(well.get(today, {}))
+    if view:  # Garmin values win over Intervals wellness
+        for src, dst in (("sleep_h", "sleep"), ("hrv", "hrv")):
+            if view.get(src) is not None:
+                w[dst] = view[src]
     parts = []
+    if ready:
+        parts.append(f"מוכנות {ready['score']} ({BAND_HE.get(ready['band'], ready['band'])})")
     if w.get("sleep"):
         parts.append(f"שינה {_hm(w['sleep'] * 60).replace(' שע׳', '')}")
     if w.get("hrv"):
@@ -108,15 +118,73 @@ def morning_message(well, today):
     return {"title": "בוקר טוב ☀️", "body": " · ".join(parts), "url": f"{SITE_URL}#/home", "tag": "morning"}
 
 
-def decide(data, state, now_utc):
+def week_totals(acts, start, end):
+    """Count, minutes, km and load of workouts with start in [start, end) (dates)."""
+    out = {"n": 0, "min": 0.0, "km": 0.0, "load": 0.0}
+    for key, row in acts.items():
+        d = key[:10]
+        if start.isoformat() <= d < end.isoformat():
+            a = parse_row(row)
+            out["n"] += 1
+            for f, k in (("min", "min"), ("km", "km"), ("load", "load")):
+                try:
+                    out[k] += float(a.get(f) or 0)
+                except ValueError:
+                    pass
+    return out
+
+
+def weekly_message(data, today_date):
+    """Sunday morning: the week that just ended (Sunday-Saturday) vs the one before."""
+    end = today_date
+    start = end - timedelta(days=7)
+    cur = week_totals(data.get("acts", {}), start, end)
+    prev = week_totals(data.get("acts", {}), start - timedelta(days=7), start)
+    parts = [f"{cur['n']} אימונים", _hm(cur["min"]) if cur["min"] else "0 דק׳"]
+    if cur["km"]:
+        parts.append(f"{cur['km']:.1f} ק״מ")
+    parts.append(f"עומס {round(cur['load'])}" + (f" ({'+' if cur['load'] >= prev['load'] else '−'}{abs(round(cur['load'] - prev['load']))} מהשבוע הקודם)" if prev["n"] else ""))
+    rs = [r["score"] for d, r in (data.get("readiness") or {}).items() if start.isoformat() <= d < end.isoformat()]
+    if rs:
+        parts.append(f"מוכנות ממוצעת {round(sum(rs) / len(rs))}")
+    return {"title": "סיכום שבועי", "body": " · ".join(parts), "url": f"{SITE_URL}#/log", "tag": "weekly"}
+
+
+def alerts(data, state, today, status):
+    """Load spike, a 3-day HRV dip, and a source whose key stopped working. Each at most once per window."""
+    out = []
+    ready = data.get("readiness") or {}
+    r = ready.get(today) or {}
+    load = (r.get("factors") or {}).get("load") or {}
+    if load.get("acwr", 0) >= 1.5 and state.get("alert_load") != today:
+        out.append(("alert_load", {"title": "עומס חריג", "body": f"העומס של השבוע גבוה פי {load['acwr']} מהממוצע שלך. סיכון לפציעה עולה: כדאי יום קל או מנוחה.", "url": f"{SITE_URL}#/home", "tag": "alert-load"}))
+    days3 = [(datetime.fromisoformat(today) - timedelta(days=i)).date().isoformat() for i in range(3)]
+    hrv3 = [((ready.get(d) or {}).get("factors") or {}).get("hrv", {}).get("v") for d in days3]
+    last_hrv_alert = state.get("alert_hrv", "")
+    if all(v is not None and v < 50 for v in hrv3) and (not last_hrv_alert or last_hrv_alert < days3[-1]):
+        out.append(("alert_hrv", {"title": "HRV נמוך כבר 3 ימים", "body": "ה-HRV מתחת לטווח הרגיל שלך שלושה לילות ברצף. סימן לעייפות, מחלה מתקרבת או סטרס: כדאי להוריד עומס עד שיחזור.", "url": f"{SITE_URL}#/trends", "tag": "alert-hrv"}))
+    for src, name in (("garmin", "Garmin"), ("intervals", "Intervals")):
+        s = (status.get("sources") or {}).get(src) or {}
+        err = str(s.get("error", ""))
+        key = f"alert_key_{src}"
+        week_ago = (datetime.fromisoformat(today) - timedelta(days=7)).date().isoformat()
+        if s.get("ok") is False and ("401" in err or "403" in err) and state.get(key, "") <= week_ago:
+            out.append((key, {"title": f"החיבור ל-{name} נכשל", "body": f"{name} דחה את המפתח (אולי פג תוקפו). צריך ליצור מפתח חדש ולעדכן אותו ב-GitHub Secrets.", "url": f"{SITE_URL}#/more", "tag": key}))
+    return out
+
+
+def decide(data, state, now_utc, status=None):
     """Return (messages, new_state). Pure: no I/O."""
     now = now_utc.astimezone(TZ)
     today = now.date().isoformat()
     acts = data.get("acts", {})
     well = data.get("well", {})
-    state = {"init": state.get("init", False), "acts": list(state.get("acts", [])), "morning": state.get("morning", "")}
+    extra = {k: v for k, v in state.items() if k.startswith("alert_") or k == "weekly"}
+    state = {"init": state.get("init", False), "acts": list(state.get("acts", [])), "morning": state.get("morning", ""), **extra}
     seen = set(state["acts"])
-    has_sleep_today = bool(well.get(today, {}).get("sleep") or well.get(today, {}).get("hrv"))
+    view = readiness.day_view(data, today)
+    has_sleep_today = bool(well.get(today, {}).get("sleep") or well.get(today, {}).get("hrv")
+                           or view.get("sleep_h") or view.get("hrv"))
 
     if not state["init"]:
         state.update(init=True, acts=sorted(_h(k) for k in acts), morning=today if has_sleep_today else "")
@@ -131,8 +199,17 @@ def decide(data, state, now_utc):
         seen.add(_h(key))
 
     if has_sleep_today and state["morning"] != today and now.hour in MORNING_HOURS:
-        msgs.append(("morning", morning_message(well, today)))
+        msgs.append(("morning", morning_message(well, today, (data.get("readiness") or {}).get(today), view)))
         state["morning"] = today
+
+    if now.weekday() == 6 and now.hour in MORNING_HOURS and state.get("weekly") != today:  # Sunday
+        msgs.append(("weekly", weekly_message(data, now.date())))
+        state["weekly"] = today
+
+    if now.hour in MORNING_HOURS:
+        for key, msg in alerts(data, state, today, status or {}):
+            msgs.append((key, msg))
+            state[key] = today
 
     state["acts"] = sorted(seen)
     return msgs, state
@@ -185,7 +262,11 @@ def main():
         except crypto_box.WrongPassword:
             state = {}
 
-    msgs, new_state = decide(data, state, datetime.now(timezone.utc))
+    try:
+        status = json.loads((build.SITE / "status.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        status = {}
+    msgs, new_state = decide(data, state, datetime.now(timezone.utc), status)
     if not state.get("init"):
         print("First run: marked existing workouts as sent, nothing sent")
     for kind, payload in msgs:

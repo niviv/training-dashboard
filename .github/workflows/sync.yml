@@ -53,6 +53,7 @@ jobs:
           python sync/test_notify.py
           python sync/test_garmin.py
           python sync/test_apple.py
+          python sync/test_readiness.py
 
       - name: Build
         env:

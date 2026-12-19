@@ -51,9 +51,14 @@ h2{font-size:clamp(22px,4.5vw,30px);line-height:1.1;margin:8px 0 6px}
 .copy{display:inline-flex;align-items:center;gap:6px;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px 10px;min-height:40px;font:600 14px/1.2 ui-monospace,Menlo,monospace;direction:ltr;cursor:pointer;max-width:100%;overflow-wrap:anywhere;text-align:left}
 .copy svg{width:15px;height:15px;flex:none}
 .copy.ok{border-color:var(--ok);color:var(--ok)}
+.how{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px;font-size:15px}
+.how ol{margin:6px 0 12px;padding-inline-start:22px}
+.how li{margin:4px 0}
 .note{background:var(--chip);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--ink2);margin:6px 0 16px}
 .btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;background:var(--blue);color:#fff;text-decoration:none;border-radius:12px;padding:10px 16px;font-weight:700;margin-top:10px}
 pre{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;font:13px/1.5 ui-monospace,Menlo,monospace;direction:ltr;text-align:left;margin:8px 0}
+.find{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;background:light-dark(#fff6e0,#2a2414);border:1px solid light-dark(#f3d58a,#5a4a1e);border-radius:12px;padding:8px 10px;margin:4px 0 8px;font-size:14px;font-weight:600}
+.find svg{width:18px;height:18px}
 .dict{display:grid;gap:4px;margin-top:8px;direction:ltr;text-align:left;font:14px/1.4 ui-monospace,Menlo,monospace}
 .dict div{background:var(--bg);border-radius:10px;padding:6px 10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .dict .t{color:var(--ink2);font-family:Heebo,sans-serif;direction:rtl}
@@ -95,6 +100,20 @@ footer{color:var(--ink2);font-size:14px}
 <section id="shortcut" style="margin-top:36px">
   <h2>קיצור הדרך, פעולה אחרי פעולה</h2>
   <p class="lead">באפליקציית Shortcuts (קיצורים): + ← קיצור דרך חדש, בשם <b>בריאות לדשבורד</b>. מוסיפים פעולות דרך שורת החיפוש למטה. השמות בעברית בערך כפי שמופיעים באייפון בעברית.</p>
+  <div class="how">
+    <b>איך מוסיפים פעולה</b>
+    <ol>
+      <li>בתוך הקיצור, למטה יש שורה <b>"חיפוש יישומים ופעולות"</b> (Search for apps and actions). לגעת בה.</li>
+      <li>להקליד את מילת החיפוש מהמסגרת הצהובה בכל שלב. אפשר להעתיק אותה מכאן ולהדביק. אם בעברית לא נמצא כלום, לנסות את המילה באנגלית.</li>
+      <li>לגעת בתוצאה, והפעולה נוספת לסוף הקיצור.</li>
+      <li>מילים כחולות בתוך הפעולה (למשל <i>Type</i> או <i>Steps</i>) הן כפתורים: נוגעים בהן כדי לבחור ערך.</li>
+    </ol>
+    <b>לא רואה את "Find Health Samples"?</b>
+    <ol>
+      <li>היא קיימת רק באייפון, לא באייפד, ושייכת לאפליקציית <b>Health / בריאות</b>. אפשר להקליד "בריאות" או "Health" בחיפוש, לגעת באייקון הלב, ולבחור אותה מרשימת הפעולות של האפליקציה.</li>
+      <li>אם אפליקציית Health נמחקה מהאייפון, צריך להתקין אותה מחדש מה-App Store.</li>
+    </ol>
+  </div>
   <div class="note">טיפ: אחרי כל פעולה, לחיצה ארוכה על התוצאה שלה ← Rename (שינוי שם) נותנת לה שם. כך קל לבחור אותה בהמשך.</div>
   <div id="s-short"></div>
 </section>
@@ -134,7 +153,8 @@ const I = {
   dict: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/>',
   globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3.5 3 13.5 0 17M12 3.5c-3 3.5-3 13.5 0 17"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-  play: '<path d="M8 5l11 7-11 7z"/>'
+  play: '<path d="M8 5l11 7-11 7z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'
 };
 const C = { date: '#ff5a4f', health: '#ff3b6b', math: '#6b7a90', web: '#1f6fe0', dict: '#f29a1d', key: '#0b2a66', auto: '#7a5af8' };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
@@ -151,18 +171,18 @@ const TOKEN = [
 ];
 
 const SHORT = [
-  { id: 'a1', ic: 'cal', c: 'date', t: 'Date', he: 'תאריך', rows: [row('ערך', 'Current Date (תאריך נוכחי)')] },
-  { id: 'a2', ic: 'cal', c: 'date', t: 'Adjust Date', he: 'התאמת תאריך', rows: [row('פעולה', 'Subtract (הפחתה) · 1 · days'), row('שם התוצאה', cp('אתמול'))] },
-  { id: 'a3', ic: 'cal', c: 'date', t: 'Format Date', he: 'עיצוב תאריך', b: 'על התוצאה "אתמול".', rows: [row('Date Format', 'Custom (מותאם)'), row('Format String', cp('yyyy-MM-dd')), row('שם התוצאה', cp('תאריך אתמול'))] },
-  { id: 'a4', ic: 'cal', c: 'date', t: 'Format Date', he: 'עיצוב תאריך', b: 'על Current Date.', rows: [row('Format String', cp('yyyy-MM-dd')), row('שם התוצאה', cp('תאריך היום'))] },
-  { id: 'a5', ic: 'heart', c: 'health', t: 'Find Health Samples + Calculate Statistics', he: 'מציאת דגימות בריאות + חישוב סטטיסטיקה', rows: [row('Type', 'Steps (צעדים)'), row('תנאי', 'Start Date · is · אתמול'), row('Statistics', 'Sum (סכום)'), row('שם התוצאה', cp('צעדים'))] },
-  { id: 'a6', ic: 'heart', c: 'health', t: 'אותו זוג פעולות', he: 'קלוריות פעילות', rows: [row('Type', 'Active Energy (אנרגיה פעילה)'), row('תנאי', 'Start Date · is · אתמול'), row('Statistics', 'Sum'), row('שם התוצאה', cp('קלוריות'))] },
-  { id: 'a7', ic: 'heart', c: 'health', t: 'אותו זוג פעולות', he: 'דופק מנוחה', rows: [row('Type', 'Resting Heart Rate (דופק במנוחה)'), row('תנאי', 'Start Date · is · אתמול'), row('Statistics', 'Average (ממוצע)'), row('שם התוצאה', cp('דופק מנוחה'))] },
-  { id: 'a8', ic: 'heart', c: 'health', t: 'אותו זוג פעולות', he: 'HRV', rows: [row('Type', 'Heart Rate Variability (שונות דופק)'), row('תנאי', 'Start Date · is · אתמול'), row('Statistics', 'Average'), row('שם התוצאה', cp('HRV'))] },
-  { id: 'a9', ic: 'heart', c: 'health', t: 'Find Health Samples + Get Details', he: 'משקל אחרון', rows: [row('Type', 'Weight (משקל)'), row('תנאי', 'Start Date · is in the last · 7 days'), row('Sort / Limit', 'Start Date · Latest First · Limit 1'), row('Get Details', 'Value (ערך)'), row('שם התוצאה', cp('משקל'))] },
-  { id: 'a10', ic: 'moon', c: 'health', t: 'Find Health Samples ← Get Details ← Calculate Statistics', he: 'שינה של הלילה', rows: [row('Type', 'Sleep Analysis (ניתוח שינה)'), row('תנאי 1', 'End Date · is today'), row('תנאי 2', 'Value · is not · In Bed'), row('תנאי 3', 'Value · is not · Awake'), row('Get Details', 'Duration (משך)'), row('Statistics', 'Sum'), row('שם התוצאה', cp('שינה'))], b: 'אם אין לך שעון Apple, השינה מגיעה מ-Garmin. אפשר לדלג על הפעולה הזו ולהשאיר את sleep_h ריק.' },
-  { id: 'a11', ic: 'dict', c: 'dict', t: 'Dictionary', he: 'מילון', b: 'שלושה מפתחות. day ו-night הם מילונים בתוך המילון: בוחרים סוג Dictionary ומוסיפים בתוכם שדות.', dict: true },
-  { id: 'a12', ic: 'globe', c: 'web', t: 'Get Contents of URL', he: 'קבלת תוכן של URL', rows: [
+  { id: 'a1', q: ['תאריך', 'Date'], ic: 'cal', c: 'date', t: 'Date', he: 'תאריך', rows: [row('ערך', 'Current Date (תאריך נוכחי)')] },
+  { id: 'a2', q: ['התאם', 'Adjust Date'], ic: 'cal', c: 'date', t: 'Adjust Date', he: 'התאמת תאריך', rows: [row('פעולה', 'Subtract (הפחתה) · 1 · days'), row('שם התוצאה', cp('אתמול'))] },
+  { id: 'a3', q: ['עיצוב תאריך', 'Format Date'], ic: 'cal', c: 'date', t: 'Format Date', he: 'עיצוב תאריך', b: 'על התוצאה "אתמול".', rows: [row('Date Format', 'Custom (מותאם)'), row('Format String', cp('yyyy-MM-dd')), row('שם התוצאה', cp('תאריך אתמול'))] },
+  { id: 'a4', q: ['עיצוב תאריך', 'Format Date'], ic: 'cal', c: 'date', t: 'Format Date', he: 'עיצוב תאריך', b: 'על Current Date.', rows: [row('Format String', cp('yyyy-MM-dd')), row('שם התוצאה', cp('תאריך היום'))] },
+  { id: 'a5', q: ['דגימות', 'Health Samples'], ic: 'heart', c: 'health', t: 'Find Health Samples + Calculate Statistics', he: 'מציאת דגימות בריאות + חישוב סטטיסטיקה', rows: [row('Type', 'Steps (צעדים)'), row('תנאי', 'Start Date · is · אתמול'), row('Statistics', 'Sum (סכום)'), row('שם התוצאה', cp('צעדים'))], q2: ['סטטיסטיקה', 'Statistics'] },
+  { id: 'a6', q: ['דגימות', 'Health Samples'], ic: 'heart', c: 'health', t: 'אותו זוג פעולות', he: 'קלוריות פעילות', rows: [row('Type', 'Active Energy (אנרגיה פעילה)'), row('תנאי', 'Start Date · is · אתמול'), row('Statistics', 'Sum'), row('שם התוצאה', cp('קלוריות'))], q2: ['סטטיסטיקה', 'Statistics'] },
+  { id: 'a7', q: ['דגימות', 'Health Samples'], ic: 'heart', c: 'health', t: 'אותו זוג פעולות', he: 'דופק מנוחה', rows: [row('Type', 'Resting Heart Rate (דופק במנוחה)'), row('תנאי', 'Start Date · is · אתמול'), row('Statistics', 'Average (ממוצע)'), row('שם התוצאה', cp('דופק מנוחה'))], q2: ['סטטיסטיקה', 'Statistics'] },
+  { id: 'a8', q: ['דגימות', 'Health Samples'], ic: 'heart', c: 'health', t: 'אותו זוג פעולות', he: 'HRV', rows: [row('Type', 'Heart Rate Variability (שונות דופק)'), row('תנאי', 'Start Date · is · אתמול'), row('Statistics', 'Average'), row('שם התוצאה', cp('HRV'))], q2: ['סטטיסטיקה', 'Statistics'] },
+  { id: 'a9', q: ['דגימות', 'Health Samples'], ic: 'heart', c: 'health', t: 'Find Health Samples + Get Details', he: 'משקל אחרון', rows: [row('Type', 'Weight (משקל)'), row('תנאי', 'Start Date · is in the last · 7 days'), row('Sort / Limit', 'Start Date · Latest First · Limit 1'), row('Get Details', 'Value (ערך)'), row('שם התוצאה', cp('משקל'))], q2: ['פרטים', 'Get Details'] },
+  { id: 'a10', q: ['דגימות', 'Health Samples'], ic: 'moon', c: 'health', t: 'Find Health Samples ← Get Details ← Calculate Statistics', he: 'שינה של הלילה', rows: [row('Type', 'Sleep Analysis (ניתוח שינה)'), row('תנאי 1', 'End Date · is today'), row('תנאי 2', 'Value · is not · In Bed'), row('תנאי 3', 'Value · is not · Awake'), row('Get Details', 'Duration (משך)'), row('Statistics', 'Sum'), row('שם התוצאה', cp('שינה'))], q2: ['פרטים', 'Get Details', 'סטטיסטיקה', 'Statistics'], b: 'אם אין לך שעון Apple, השינה מגיעה מ-Garmin. אפשר לדלג על הפעולה הזו ולהשאיר את sleep_h ריק.' },
+  { id: 'a11', q: ['מילון', 'Dictionary'], ic: 'dict', c: 'dict', t: 'Dictionary', he: 'מילון', b: 'שלושה מפתחות. day ו-night הם מילונים בתוך המילון: בוחרים סוג Dictionary ומוסיפים בתוכם שדות.', dict: true },
+  { id: 'a12', q: ['URL', 'Get Contents'], ic: 'globe', c: 'web', t: 'Get Contents of URL', he: 'קבלת תוכן של URL', rows: [
       row('URL', cp('https://api.github.com/repos/niviv/training-dashboard/dispatches')),
       row('Method', cp('POST')),
       row('Header 1', cp('Authorization') + ' = ' + cp('Bearer ') + '<span class="he">ואחרי הרווח, הטוקן</span>'),
@@ -209,7 +229,7 @@ const dictHTML = () => `<div class="dict">
 const stepHTML = (s, n) => `<div class="step ${done[s.id] ? 'done' : ''}" id="${s.id}">
   <button type="button" class="tick" data-id="${s.id}" aria-pressed="${!!done[s.id]}" aria-label="סימון שלב ${n} כבוצע">${svg('check')}</button>
   <div class="st"><span class="ic" style="background:${C[s.c]}">${svg(s.ic)}</span><span><bdi>${n}.</bdi> ${s.t}</span>${s.he ? `<span class="he">${s.he}</span>` : ''}</div>
-  <div>${s.b ? `<div class="body">${s.b}</div>` : ''}${s.rows ? `<div class="rows">${s.rows.join('')}</div>` : ''}${s.dict ? dictHTML() : ''}</div>
+  <div>${s.q ? `<div class="find">${svg('search')}<span>לחפש:</span>${s.q.map(cp).join('')}${s.q2 ? `<span>ואחריה:</span>${s.q2.map(cp).join('')}` : ''}</div>` : ''}${s.b ? `<div class="body">${s.b}</div>` : ''}${s.rows ? `<div class="rows">${s.rows.join('')}</div>` : ''}${s.dict ? dictHTML() : ''}</div>
 </div>`;
 
 const ALL = [...TOKEN, ...SHORT, ...AUTO, ...TEST];

@@ -15,7 +15,7 @@ import argparse
 import json
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -73,7 +73,7 @@ def load_store(site, password):
     """Return (box, data, streams). Reuses the stored salt so the browser can cache its key."""
     data_env = _read_json(site / "data.enc.json")
     streams_env = _read_json(site / "streams.enc.json")
-    empty_data = {"v": 1, "acts": {}, "ids": {}, "well": {}, "garmin": {}}
+    empty_data = {"v": 1, "acts": {}, "ids": {}, "well": {}, "garmin": {}, "apple": {}}
     if not data_env:
         return crypto_box.Box(password), empty_data, {}
     salt, iters = crypto_box.salt_of(data_env)
@@ -172,6 +172,12 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
         _write_json(site / "data.enc.json", box.encrypt(data))
     if streams_changed or not (site / "streams.enc.json").exists():
         _write_json(site / "streams.enc.json", box.encrypt(streams))
+    apple_days = sorted(data.get("apple", {}))
+    if apple_days:  # filled by the iPhone shortcut (apple_ingest.py); fresh = within 2 days
+        fresh = apple_days[-1] >= (now.date() - timedelta(days=2)).isoformat()
+        status["sources"]["apple"] = {"ok": fresh, "last": apple_days[-1]}
+    else:
+        status["sources"]["apple"] = {"ok": None, "note": "not set up yet"}
     status["changed"] = data_changed or streams_changed
     _write_json(site / "status.json", status)
     print(f"Stored: {len(data['acts'])} activities, {len(data['well'])} wellness days, {len(data.get('garmin', {}))} Garmin days, "

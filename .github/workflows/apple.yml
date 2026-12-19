@@ -1,0 +1,45 @@
+name: apple-health
+
+# Started by the iPhone shortcut: POST /repos/<owner>/<repo>/dispatches with event_type "apple_health".
+# Only someone holding a token with write access to this repo can trigger it.
+# The payload is never printed: this repo's logs are public.
+on:
+  repository_dispatch:
+    types: [apple_health]
+
+permissions:
+  contents: write
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    # Own lock: in the shared "sync" group a waiting run can be cancelled by a newer one.
+    # A clash with a sync commit is handled by the retry loop below.
+    concurrency:
+      group: apple
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet cryptography
+
+      - name: Store Apple Health data (encrypted) and commit, retrying if a sync pushed meanwhile
+        env:
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            python sync/apple_ingest.py
+            git add site/data.enc.json
+            if git diff --cached --quiet; then echo "No data change"; exit 0; fi
+            git commit -q -m "apple: update encrypted data"
+            if git push -q; then echo "Pushed"; exit 0; fi
+            echo "Push rejected (a sync just committed), retrying"
+            sleep $((attempt * 10))
+          done
+          exit 1
+      # The site picks this up on the next sync run (within ~30 minutes).

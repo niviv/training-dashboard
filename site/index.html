@@ -342,6 +342,17 @@ function open(data, key) {
     for (const [gk, wk] of Object.entries(map)) if (g[gk] != null) w[wk] = g[gk];
     for (const k of ["bb_max", "bb_min", "bb_now", "stress", "kcal", "kcal_act", "steps", "deep_h", "rem_h", "hrv_status", "resp"]) if (g[k] != null) w[k] = g[k];
   }
+  // Apple Health (iPhone shortcut) fills what Garmin and Intervals lack; steps take the larger count
+  // (the phone counts while the watch is off). HRV is not merged: Apple measures SDNN, Garmin RMSSD.
+  S.garmin = data.garmin || {}; S.apple = data.apple || {};
+  for (const [d, a] of Object.entries(S.apple)) {
+    const w = (S.well[d] = S.well[d] || {});
+    if (w.rhr == null && a.rhr != null) w.rhr = a.rhr;
+    if (w.sleep == null && a.sleep_h != null) w.sleep = a.sleep_h;
+    if (w.w == null && a.weight != null) w.w = a.weight;
+    if (a.steps != null) w.steps = Math.max(w.steps || 0, a.steps);
+    if (w.kcal_act == null && a.active_kcal != null) w.kcal_act = a.active_kcal;
+  }
   S.days = Object.keys(S.well).sort();
   document.querySelector('meta[name="theme-color"]').content = "#ffffff";
   $("lock").classList.add("hidden"); $("app").classList.remove("hidden"); $("tabbar").classList.remove("hidden");
@@ -596,15 +607,39 @@ function viewMore() {
     <div class="set">סנכרון אחרון<span id="syncText">${st ? ago(st.ran) : "–"}</span></div>
     ${src("intervals", "Intervals.icu")}
     ${src("garmin", "Garmin")}
+    ${src("apple", "Apple Health")}
     <div class="set">אימונים שמורים<span class="num">${S.acts.length}</span></div>
     <div class="set">ימי בריאות שמורים<span class="num">${S.days.length}</span></div>
     ${first ? `<div class="set">מאז<span>${fmtShort(first.date)}</span></div>` : ""}
   </div>
+  ${sourcesHTML()}
   <div class="sec"><h2>התראות</h2></div>
   <div class="list"><div class="set" style="display:block">${pushHTML()}</div></div>
   <div class="sec"><h2>פרטיות</h2></div>
   <div class="list"><div class="set" style="display:block;color:var(--ink2);font-size:14px;line-height:1.6">הנתונים נשמרים מוצפנים (AES-256). הסיסמה לא נשמרת ולא נשלחת לשום מקום. רק מפתח פענוח שאי אפשר לחלץ מהמכשיר, אם בחרת לזכור.</div></div>
   <button class="btn-black" id="lockNow" style="margin-top:22px">${ic("lock")} נעילה ושכחת המכשיר</button>`;
+}
+
+/* ================= source comparison (triangulation) ================= */
+function sourcesHTML() {
+  const days = [...Array(7)].map((_, i) => dayKey(new Date(Date.now() - (i + 1) * 864e5)));
+  const metrics = [
+    ["צעדים", "steps", "steps", v => Math.round(v).toLocaleString("he-IL"), "pct", 10],
+    ["דופק מנוחה", "rhr", "rhr", v => Math.round(v), "abs", 3],
+    ["שינה (שע׳)", "sleep_h", "sleep_h", v => v.toFixed(1), "abs", 0.5],
+    ["קלוריות פעילות", "kcal_act", "active_kcal", v => Math.round(v), "pct", 15],
+  ];
+  const rows = metrics.map(([label, gk, ak, fmt, mode, tol]) => {
+    const pairs = days.map(d => [S.garmin[d]?.[gk], S.apple[d]?.[ak]]).filter(([g, a]) => g != null && a != null);
+    if (!pairs.length) return "";
+    const g = pairs.reduce((t, p) => t + p[0], 0) / pairs.length, a = pairs.reduce((t, p) => t + p[1], 0) / pairs.length;
+    const gap = mode === "pct" ? Math.abs(g - a) / Math.max(1, (g + a) / 2) * 100 : Math.abs(g - a);
+    const st = gap <= tol ? ["תואם", "var(--good)"] : gap <= tol * 2 ? ["פער קטן", "var(--warn)"] : ["פער", "var(--bad)"];
+    return `<div class="set"><div>${label}<div style="color:var(--ink2);font-size:12px">Garmin ${n(fmt(g))} · Apple ${n(fmt(a))} · ${pairs.length} ימים</div></div>
+      <span class="pill"><i style="background:${st[1]}"></i>${st[0]}</span></div>`;
+  }).join("");
+  const body = rows || `<div class="set" style="display:block;color:var(--ink2);font-size:14px">אין עדיין ימים עם נתונים משני המקורות. ההשוואה תופיע אחרי שקיצור הדרך באייפון ירוץ.</div>`;
+  return `<div class="sec"><h2>השוואת מקורות</h2><span style="color:var(--ink2);font-size:13px">7 ימים</span></div><div class="list">${body}</div>`;
 }
 
 /* ================= detail ================= */

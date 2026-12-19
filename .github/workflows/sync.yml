@@ -52,6 +52,7 @@ jobs:
           python sync/test_build.py
           python sync/test_notify.py
           python sync/test_garmin.py
+          python sync/test_apple.py
 
       - name: Build
         env:
@@ -94,7 +95,11 @@ jobs:
             echo "No data change"
           else
             git commit -m "sync: update encrypted data"
-            git pull --rebase
+            if ! git pull --rebase; then
+              git rebase --abort
+              echo "Data changed meanwhile (e.g. Apple Health); the next run merges both"
+              exit 0
+            fi
             git push
           fi
 

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="0%" r="110%">
+      <stop offset="0" stop-color="#1f86dc"/>
+      <stop offset=".5" stop-color="#0a4f9f"/>
+      <stop offset="1" stop-color="#062a66"/>
+    </radialGradient>
+    <linearGradient id="scr" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d2f63"/>
+      <stop offset="1" stop-color="#081d40"/>
+    </linearGradient>
+  </defs>
+  <!-- full-bleed background: the phone rounds the corners itself -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- straps -->
+  <rect x="190" y="64" width="132" height="100" rx="26" fill="#ffffff" fill-opacity=".32"/>
+  <rect x="190" y="348" width="132" height="100" rx="26" fill="#ffffff" fill-opacity=".32"/>
+  <!-- crown -->
+  <rect x="372" y="214" width="22" height="50" rx="9" fill="#ffffff" fill-opacity=".9"/>
+  <!-- case -->
+  <rect x="132" y="132" width="248" height="248" rx="70" fill="#ffffff"/>
+  <!-- screen -->
+  <rect x="156" y="156" width="200" height="200" rx="50" fill="url(#scr)"/>
+  <!-- motion lines -->
+  <g stroke="#5ad1ff" stroke-width="10" stroke-linecap="round" stroke-opacity=".55">
+    <path d="M180 236h26M172 262h30M182 288h22"/>
+  </g>
+  <!-- runner -->
+  <g fill="none" stroke="#5ad1ff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M276 228l-26 52"/>
+    <path d="M268 244l28 16 14-20"/>
+    <path d="M268 244l-30 8-12-16"/>
+    <path d="M250 280l32 14-6 32"/>
+    <path d="M250 280l-22 28-26-4"/>
+  </g>
+  <circle cx="290" cy="203" r="17" fill="#5ad1ff"/>
+</svg>

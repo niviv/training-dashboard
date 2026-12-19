@@ -1,0 +1,87 @@
+"""Tests for notify.py on mock data. Run: python sync/test_notify.py"""
+import sys
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import intervals_sync as iv  # noqa: E402
+import notify  # noqa: E402
+
+
+def row(start, **kw):
+    a = {"start_date_local": start.replace(" ", "T") + ":00", "type": "Run", "name": "Run Workout", "moving_time": 3600,
+         "distance": 10000, "icu_training_load": 80, "average_heartrate": 150, "average_speed": 2.78}
+    a.update(kw)
+    return iv.to_row(a)
+
+
+def data_with(keys_rows, well=None):
+    return {"acts": dict(keys_rows), "well": well or {}}
+
+
+# 2026-12-19 07:30 in Israel = 05:30 UTC
+MORNING = datetime(2026, 12, 19, 5, 30, tzinfo=timezone.utc)
+EVENING = datetime(2026, 12, 19, 17, 0, tzinfo=timezone.utc)
+WELL = {"2026-12-18": {"hrv": 60, "ctl": 40, "atl": 50}, "2026-12-19": {"sleep": 7.5, "hrv": 66, "rhr": 48, "ctl": 41, "atl": 35}}
+
+
+class Decide(unittest.TestCase):
+    def test_first_run_sends_nothing_and_marks_all(self):
+        d = data_with([row("2026-12-19 06:00")], WELL)
+        msgs, st = notify.decide(d, {}, MORNING)
+        self.assertEqual(msgs, [])
+        self.assertTrue(st["init"])
+        self.assertEqual(st["morning"], "2026-12-19")
+        msgs2, _ = notify.decide(d, st, MORNING)
+        self.assertEqual(msgs2, [])
+
+    def test_new_workout_once(self):
+        d = data_with([row("2026-12-18 18:00")])
+        _, st = notify.decide(d, {}, EVENING)
+        d["acts"].update([row("2026-12-19 18:30", name="Tempo run")])
+        msgs, st = notify.decide(d, st, EVENING)
+        self.assertEqual([k for k, _ in msgs], ["workout"])
+        self.assertIn("Tempo run", msgs[0][1]["title"])
+        self.assertIn("10.0 ק״מ".replace(".0", ""), msgs[0][1]["body"])
+        self.assertIn("#/a/2026-12-19%2018%3A30%7CR", msgs[0][1]["url"])
+        msgs, st = notify.decide(d, st, EVENING)
+        self.assertEqual(msgs, [])
+
+    def test_old_backfilled_workout_is_silent(self):
+        d = data_with([row("2026-12-18 18:00")])
+        _, st = notify.decide(d, {}, EVENING)
+        d["acts"].update([row("2026-10-01 08:00")])
+        msgs, st = notify.decide(d, st, EVENING)
+        self.assertEqual(msgs, [])
+        self.assertEqual(len(st["acts"]), 2)
+
+    def test_morning_once_inside_window(self):
+        d = data_with([], {"2026-12-18": WELL["2026-12-18"]})
+        _, st = notify.decide(d, {}, MORNING)           # init, no sleep yet today
+        self.assertEqual(st["morning"], "")
+        d["well"]["2026-12-19"] = WELL["2026-12-19"]
+        msgs, st = notify.decide(d, st, MORNING)
+        self.assertEqual([k for k, _ in msgs], ["morning"])
+        body = msgs[0][1]["body"]
+        self.assertIn("שינה 7:30", body)
+        self.assertIn("HRV 66 (ממוצע 60)", body)
+        self.assertIn("כושר יומי +6", body)
+        msgs, st = notify.decide(d, st, MORNING)
+        self.assertEqual(msgs, [])
+
+    def test_no_morning_in_the_evening(self):
+        d = data_with([], {})
+        _, st = notify.decide(d, {}, EVENING)
+        d["well"] = WELL
+        msgs, _ = notify.decide(d, st, EVENING)
+        self.assertEqual(msgs, [])
+
+    def test_state_holds_no_plain_keys(self):
+        d = data_with([row("2026-12-19 06:00")])
+        _, st = notify.decide(d, {}, MORNING)
+        self.assertNotIn("2026-12-19", "".join(st["acts"]))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

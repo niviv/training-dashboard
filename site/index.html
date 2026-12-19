@@ -7,6 +7,10 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="אימונים">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 <title>אימונים</title>
 <style>
 :root {
@@ -34,8 +38,8 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
   background: radial-gradient(120% 80% at 50% 0%, #1b7fd6 0%, #0a4f9f 45%, #062a66 100%); color: #fff;
   padding: calc(var(--safe-t) + 18vh) 24px calc(var(--safe-b) + 24px); }
 .brand { text-align: center; }
-.brand .logo { display: inline-flex; align-items: center; gap: 10px; font-size: 40px; font-weight: 800; letter-spacing: -.5px; font-style: italic; }
-.brand .logo svg { width: 38px; height: 38px; stroke-width: 1.7; }
+.brand .appicon { width: 96px; height: 96px; border-radius: 24px; box-shadow: 0 14px 34px rgba(0,0,0,.35); display: block; margin: 0 auto 18px; }
+.brand .logo { font-size: 38px; font-weight: 800; letter-spacing: -.5px; font-style: italic; }
 .brand p { margin: 16px 0 0; font-size: 17px; font-weight: 600; opacity: .92; line-height: 1.5; }
 .sheet { background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.18); border-radius: var(--r-xl); padding: 18px;
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); max-width: 420px; width: 100%; margin: 0 auto; }
@@ -186,6 +190,10 @@ nav.tabbar button.on span { font-weight: 600; }
 .set span { color: var(--ink2); font-size: 14px; }
 .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--soft); color: var(--ink); }
 .pill i { width: 8px; height: 8px; border-radius: 50%; }
+.steps { margin: 0; padding: 0 20px 0 0; color: var(--ink2); font-size: 14px; line-height: 1.7; }
+.cfg { width: 100%; height: 96px; margin-top: 10px; font: 11px/1.4 ui-monospace, Menlo, monospace; direction: ltr; border: 1px solid var(--line); border-radius: 12px; padding: 8px; color: var(--ink2); background: var(--soft); }
+.btn-line { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 13px; border-radius: 16px; border: 1px solid var(--line); background: #fff; font-weight: 600; margin-top: 10px; text-decoration: none; }
+#pushMsg { color: var(--ink2); font-size: 14px; margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -193,7 +201,8 @@ nav.tabbar button.on span { font-weight: 600; }
 <!-- entry -->
 <section id="lock">
   <div class="brand">
-    <div class="logo"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h3l2.5-6 4 12 2.5-6h6"/></svg><span>אימונים</span></div>
+    <img class="appicon" src="icons/icon-192.png" alt="">
+    <div class="logo">אימונים</div>
     <p>כל האימונים, השינה וההתאוששות<br>במקום אחד</p>
   </div>
   <form class="sheet" id="lockForm" autocomplete="on">
@@ -332,6 +341,7 @@ function open(data, key) {
   getJSON("status.json").then(s => { S.status = s; refreshStatusBits(); }).catch(() => {});
   loadStreams();
   route();
+  pendingTarget();
 }
 async function loadStreams() {
   try { S.streams = await decryptEnv(await getJSON("streams.enc.json"), S.key); } catch { S.streams = {}; }
@@ -364,6 +374,7 @@ function bind() {
   $("app").querySelectorAll("[data-filter]").forEach(el => el.addEventListener("click", () => { S.filter = el.dataset.filter; render(true); }));
   $("app").querySelectorAll("[data-range]").forEach(el => el.addEventListener("click", () => { S.range = Number(el.dataset.range); render(true); }));
   $("app").querySelectorAll("[data-go]").forEach(el => el.addEventListener("click", () => { location.hash = "#/" + el.dataset.go; }));
+  const pb = $("pushBtn"); if (pb) pb.addEventListener("click", enablePush);
   const lk = $("lockNow"); if (lk) lk.addEventListener("click", async () => { await forgetKey(); location.hash = ""; location.reload(); });
 }
 
@@ -571,6 +582,8 @@ function viewMore() {
     <div class="set">ימי בריאות שמורים<span class="num">${S.days.length}</span></div>
     ${first ? `<div class="set">מאז<span>${fmtShort(first.date)}</span></div>` : ""}
   </div>
+  <div class="sec"><h2>התראות</h2></div>
+  <div class="list"><div class="set" style="display:block">${pushHTML()}</div></div>
   <div class="sec"><h2>פרטיות</h2></div>
   <div class="list"><div class="set" style="display:block;color:var(--ink2);font-size:14px;line-height:1.6">הנתונים נשמרים מוצפנים (AES-256). הסיסמה לא נשמרת ולא נשלחת לשום מקום. רק מפתח פענוח שאי אפשר לחלץ מהמכשיר, אם בחרת לזכור.</div></div>
   <button class="btn-black" id="lockNow" style="margin-top:22px">${ic("lock")} נעילה ושכחת המכשיר</button>`;
@@ -771,6 +784,62 @@ function addTable(el, series, opt) {
   });
   det.appendChild(tb); el.after(det);
 }
+
+/* ================= PWA: service worker, notifications ================= */
+const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const repoPage = () => {
+  const owner = location.hostname.split(".")[0], repo = location.pathname.split("/")[1];
+  return location.hostname.endsWith("github.io") && repo ? `https://github.com/${owner}/${repo}/settings/secrets/actions/new` : "https://github.com";
+};
+function pushHTML() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !standalone()) {
+    return `<div style="font-weight:650;margin-bottom:6px">כדי לקבל התראות</div><ol class="steps">
+      <li>לפתוח את האתר ב-Safari</li><li>שיתוף ← <b>הוספה למסך הבית</b></li><li>לפתוח את האפליקציה מהאייקון ולחזור לכאן</li></ol>`;
+  }
+  const on = Notification.permission === "granted";
+  return `<div style="font-weight:650">בוקר טוב ואחרי כל אימון</div>
+    <div class="muted" style="color:var(--ink2);font-size:14px;margin-top:4px">התראת בוקר כשהשינה של הלילה מגיעה, והתראה על כל אימון חדש.</div>
+    <button class="btn-black" id="pushBtn" style="margin-top:14px">${on ? "יצירת חיבור חדש להתראות" : "הפעלת התראות"}</button>
+    <div id="pushOut"></div>`;
+}
+async function enablePush() {
+  const out = $("pushOut"), msg = t => (out.innerHTML = `<div id="pushMsg">${t}</div>`);
+  try {
+    if ((await Notification.requestPermission()) !== "granted") return msg("ההרשאה להתראות לא אושרה. אפשר לשנות בהגדרות האייפון ← התראות.");
+    const reg = await navigator.serviceWorker.ready;
+    const old = await reg.pushManager.getSubscription(); if (old) await old.unsubscribe();
+    // A fresh signing key pair: the public half goes to Apple's push service, the private half
+    // goes (with the subscription) into one GitHub secret, typed by you. It is never stored here.
+    const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+    const pub = await crypto.subtle.exportKey("raw", kp.publicKey);
+    const jwk = await crypto.subtle.exportKey("jwk", kp.privateKey);
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pub });
+    const cfg = JSON.stringify({ sub: sub.toJSON(), vapid_private: jwk.d });
+    out.innerHTML = `<ol class="steps" style="margin-top:14px">
+        <li>להעתיק את הטקסט שלמטה</li>
+        <li>ב-GitHub: <b>New repository secret</b>, בשם <b class="num">WEBPUSH_CONFIG</b></li>
+        <li>להדביק ב-Secret ולשמור</li></ol>
+      <textarea class="cfg" id="cfg" readonly></textarea>
+      <button class="btn-black" id="copyCfg">העתקה</button>
+      <a class="btn-line" href="${repoPage()}" target="_blank" rel="noopener">פתיחת דף ה-Secrets ב-GitHub ${ic("ext")}</a>
+      <div id="pushMsg">הטקסט הזה מאפשר לשלוח לך התראות. לא לשתף אותו עם אף אחד.</div>`;
+    $("cfg").value = cfg;
+    $("copyCfg").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(cfg); $("copyCfg").textContent = "הועתק ✓"; }
+      catch { $("cfg").select(); document.execCommand("copy"); $("copyCfg").textContent = "הועתק ✓"; }
+    });
+    reg.showNotification("ההתראות פעילות", { body: "אחרי שתשמור את ה-secret ב-GitHub, ההתראות יתחילו להגיע.", icon: "icons/icon-192.png", lang: "he", dir: "rtl" });
+  } catch (e) { msg("לא הצלחתי להפעיל התראות: " + esc(e.message || e)); }
+}
+async function pendingTarget() {
+  try {
+    const c = await caches.open("nav"); const r = await c.match("pending-url"); if (!r) return;
+    const url = new URL(await r.text()); await c.delete("pending-url");
+    if (url.hash && url.hash !== location.hash) location.hash = url.hash;
+  } catch {}
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.data) pendingTarget(); });
 
 let resizeT; window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (S.tab === "trends" && $("detail").classList.contains("hidden")) render(); }, 200); });
 start();

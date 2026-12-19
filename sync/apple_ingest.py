@@ -15,7 +15,7 @@ import json
 import os
 import re
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -62,44 +62,155 @@ def sleep_hours(v):
     return x
 
 
-def clean_block(block, allowed):
-    out = {}
-    if not isinstance(block, dict):
-        return None, out
-    d = str(block.get("date", "")).strip()[:10]
-    if not DATE_RE.match(d):
-        return None, out
+MONTHS = {m: i + 1 for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"])}
+
+# Accepted key spellings (lowercase, spaces/underscores removed) -> our field
+ALIASES = {
+    "steps": "steps", "step": "steps", "stepcount": "steps", "צעדים": "steps",
+    "activekcal": "active_kcal", "activeenergy": "active_kcal", "activecalories": "active_kcal", "calories": "active_kcal",
+    "kcal": "active_kcal", "קלוריות": "active_kcal",
+    "rhr": "rhr", "restinghr": "rhr", "restingheartrate": "rhr", "דופקמנוחה": "rhr",
+    "hrvsdnn": "hrv_sdnn", "hrv": "hrv_sdnn", "heartratevariability": "hrv_sdnn",
+    "weight": "weight", "bodymass": "weight", "משקל": "weight",
+    "sleeph": "sleep_h", "sleep": "sleep_h", "sleephours": "sleep_h", "sleepanalysis": "sleep_h", "שינה": "sleep_h",
+}
+SUM_FIELDS = {"steps", "active_kcal", "sleep_h"}
+
+
+def local_today():
     try:
-        day = date.fromisoformat(d)
-    except ValueError:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("Asia/Jerusalem")).date()
+    except Exception:  # no tz database: Israel is UTC+2 or +3, +2 is close enough for a date
+        return (datetime.now(timezone.utc) + timedelta(hours=2)).date()
+
+
+def parse_date(v):
+    """YYYY-MM-DD anywhere in the text, D/M/YYYY, D.M.YYYY, 'Dec 18, 2026' or '18 Dec 2026'. None if not found."""
+    if not isinstance(v, str):
+        return None
+    t = v.strip()
+    m = re.search(r"(\d{4})-(\d{1,2})-(\d{1,2})", t)
+    try:
+        if m:
+            return date(int(m[1]), int(m[2]), int(m[3]))
+        m = re.search(r"(\d{1,2})[./](\d{1,2})[./](\d{4})", t)
+        if m:
+            return date(int(m[3]), int(m[2]), int(m[1]))
+        m = re.search(r"([A-Za-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4})", t) or None
+        if m:
+            return date(int(m[3]), MONTHS[m[1].lower()], int(m[2]))
+        m = re.search(r"(\d{1,2}) ([A-Za-z]{3})[a-z]*\.? (\d{4})", t)
+        if m:
+            return date(int(m[3]), MONTHS[m[2].lower()], int(m[1]))
+    except (ValueError, KeyError):
+        return None
+    return None
+
+
+def as_dict(v):
+    """Shortcuts sometimes sends a nested dictionary as JSON text."""
+    if isinstance(v, dict):
+        return v
+    if isinstance(v, str) and v.strip().startswith("{"):
+        try:
+            x = json.loads(v)
+            return x if isinstance(x, dict) else None
+        except ValueError:
+            return None
+    return None
+
+
+def value_of(field, v):
+    """A number from a number, text, or a list of them (sum for totals, average otherwise)."""
+    conv = sleep_hours if field == "sleep_h" else to_number
+    if isinstance(v, list):
+        xs = [x for x in (to_number(i) for i in v) if x is not None]
+        if not xs:
+            return None
+        total = sum(xs) if field in SUM_FIELDS else (xs[-1] if field == "weight" else sum(xs) / len(xs))
+        return conv(total)
+    return conv(v)
+
+
+def clean_block(block, allowed, default_day):
+    """Return (YYYY-MM-DD, {field: value}). A missing or unreadable date falls back to default_day."""
+    out = {}
+    block = as_dict(block)
+    if block is None:
         return None, out
-    if not (date.today() - timedelta(days=60) <= day <= date.today() + timedelta(days=1)):
+    day = None
+    for k, v in block.items():
+        if str(k).strip().lower() == "date":
+            day = parse_date(v)
+    day = day or default_day
+    today = local_today()
+    if not (today - timedelta(days=60) <= day <= today + timedelta(days=1)):
         return None, out
-    for key in allowed:
-        if key not in block:
+    for k, v in block.items():
+        field = ALIASES.get(re.sub(r"[\s_\-]", "", str(k).lower()))
+        if field not in allowed or field in out:
             continue
-        x = sleep_hours(block[key]) if key == "sleep_h" else to_number(block[key])
-        lo, hi, nd = RANGES[key]
+        x = value_of(field, v)
+        lo, hi, nd = RANGES[field]
         if x is None or not (lo <= x <= hi):
             continue
-        if key == "sleep_h" and x == 0:
+        if field == "sleep_h" and x == 0:
             continue
-        out[key] = round(x, nd) if nd else int(round(x))
-    return d, out
+        out[field] = round(x, nd) if nd else int(round(x))
+    return day.isoformat(), out
+
+
+DAY_FIELDS = ["steps", "active_kcal", "rhr", "hrv_sdnn", "weight"]
 
 
 def parse_payload(payload):
-    """Return {date: {field: value}} from one shortcut payload."""
+    """Return {date: {field: value}} from one shortcut payload.
+
+    Expected: {"day": {...}, "night": {...}}. Also accepted: the same fields flat at the top level
+    (day fields count for yesterday, sleep for today), and nested dictionaries sent as JSON text.
+    """
     days = {}
-    if not isinstance(payload, dict):
+    payload = as_dict(payload)
+    if payload is None:
         return days
-    d, vals = clean_block(payload.get("day"), ["steps", "active_kcal", "rhr", "hrv_sdnn", "weight"])
-    if d and vals:
-        days.setdefault(d, {}).update(vals)
-    n, vals = clean_block(payload.get("night"), ["sleep_h"])
-    if n and vals:
-        days.setdefault(n, {}).update(vals)
+    today = local_today()
+    yday = today - timedelta(days=1)
+    blocks = []
+    for k, v in payload.items():
+        name = str(k).strip().lower()
+        if name == "day":
+            blocks.append((v, DAY_FIELDS, yday))
+        elif name == "night":
+            blocks.append((v, ["sleep_h"], today))
+    flat = {k: v for k, v in payload.items() if str(k).strip().lower() not in ("day", "night", "v")}
+    if flat:
+        blocks.append((flat, DAY_FIELDS, yday))
+        blocks.append((flat, ["sleep_h"], today))
+    for block, allowed, default in blocks:
+        d, vals = clean_block(block, allowed, default)
+        if d and vals:
+            days.setdefault(d, {}).update({k: v for k, v in vals.items() if k not in days.get(d, {})})
     return days
+
+
+def shape(v, depth=0):
+    """Describe the payload without any values: key names and value types only (public logs)."""
+    if isinstance(v, dict) and depth < 3:
+        parts = []
+        for k, x in v.items():
+            label = str(k)[:24]
+            if label.strip().lower() == "date":
+                parts.append(f"{label}:{type(x).__name__}({'readable' if parse_date(x) else 'unreadable'} date)")
+            else:
+                parts.append(f"{label}:{shape(x, depth + 1)}")
+        return "{" + ", ".join(parts) + "}"
+    if isinstance(v, list):
+        return f"list[{len(v)}]"
+    if isinstance(v, str):
+        kind = "number-text" if to_number(v) is not None else "text"
+        return f"{kind}"
+    return type(v).__name__
 
 
 def store(days, site=build.SITE, password=None):
@@ -118,9 +229,11 @@ def main():
     if not path or not Path(path).exists():
         raise SystemExit("No GITHUB_EVENT_PATH: this runs from the apple_health workflow.")
     event = json.loads(Path(path).read_text(encoding="utf-8"))
-    days = parse_payload(event.get("client_payload") or {})
+    payload = event.get("client_payload") or {}
+    print("Payload shape (names and types only): " + shape(payload))
+    days = parse_payload(payload)
     if not days:
-        raise SystemExit("Nothing usable in the payload (no valid date or values). Check the shortcut.")
+        raise SystemExit("Nothing usable in the payload (no field with a plausible value). Check the shortcut.")
     fields = sorted({k for v in days.values() for k in v})
     changed = store(days)
     print(f"Apple Health: {len(days)} day(s), fields: {', '.join(fields)}; changed={changed}")

@@ -31,13 +31,36 @@ class Parse(unittest.TestCase):
         self.assertAlmostEqual(ai.sleep_hours(26100), 7.25)     # seconds
         self.assertAlmostEqual(ai.sleep_hours("7.25"), 7.25)    # hours
 
-    def test_rejects_bad_values_and_dates(self):
-        days = ai.parse_payload({"day": {"date": YDAY, "steps": -5, "rhr": 400, "hrv_sdnn": "abc", "evil": 1},
-                                 "night": {"date": "not-a-date", "sleep_h": 7}})
+    def test_rejects_bad_values(self):
+        days = ai.parse_payload({"day": {"date": YDAY, "steps": -5, "rhr": 400, "hrv_sdnn": "abc", "evil": 1}})
         self.assertEqual(days, {})
-        days = ai.parse_payload({"day": {"date": "2001-01-01", "steps": 100}})
-        self.assertEqual(days, {})
+        self.assertEqual(ai.parse_payload({"day": {"date": "2001-01-01", "steps": 100}}), {})   # far past
         self.assertEqual(ai.parse_payload("garbage"), {})
+
+    def test_missing_or_odd_dates_fall_back(self):
+        y = (ai.local_today() - timedelta(days=1)).isoformat()
+        t = ai.local_today().isoformat()
+        days = ai.parse_payload({"day": {"steps": 5000}, "night": {"date": "not-a-date", "sleep_h": 7}})
+        self.assertEqual(days, {y: {"steps": 5000}, t: {"sleep_h": 7.0}})
+        d = date.today() - timedelta(days=2)
+        for text in (d.strftime("%b %d, %Y"), d.strftime("%d %b %Y"), d.strftime("%d/%m/%Y"), d.isoformat() + "T09:00:00+02:00"):
+            self.assertEqual(ai.parse_date(text), d, text)
+
+    def test_shortcut_variants(self):
+        y = (ai.local_today() - timedelta(days=1)).isoformat()
+        t = ai.local_today().isoformat()
+        flat = ai.parse_payload({"Steps": "8,200", "Active Energy": "512 kcal", "Resting Heart Rate": [48, 50], "sleep": 26100})
+        self.assertEqual(flat, {y: {"steps": 8200, "active_kcal": 512, "rhr": 49}, t: {"sleep_h": 7.25}})
+        nested_text = ai.parse_payload({"day": json.dumps({"date": y, "steps": 9000}), "night": {"שינה": "7.5"}})
+        self.assertEqual(nested_text, {y: {"steps": 9000}, t: {"sleep_h": 7.5}})
+        listed = ai.parse_payload({"day": {"steps": [3000, 4000, 1000], "weight": [74.0, 73.4]}})
+        self.assertEqual(listed, {y: {"steps": 8000, "weight": 73.4}})
+
+    def test_shape_has_no_values(self):
+        sh = ai.shape({"v": 1, "day": {"date": "2026-12-18", "steps": "12034", "note": "secret words"}})
+        self.assertNotIn("12034", sh)
+        self.assertNotIn("secret", sh)
+        self.assertIn("readable date", sh)
 
     def test_store_encrypted_and_merged(self):
         os.environ["DASHBOARD_PASSWORD"] = PW

@@ -25,7 +25,10 @@ def api_get(path, params, api_key, retries=3):
     query = "&".join(f"{k}={v}" for k, v in params.items())
     url = f"{BASE}{path}?{query}" if query else f"{BASE}{path}"
     auth = base64.b64encode(f"API_KEY:{api_key}".encode()).decode()
-    req = urllib.request.Request(url, headers={"Authorization": f"Basic {auth}"})
+    # Intervals sits behind Cloudflare, which blocks the default "Python-urllib" User-Agent (error 1010).
+    req = urllib.request.Request(
+        url, headers={"Authorization": f"Basic {auth}", "User-Agent": "training-dashboard/1.0"}
+    )
     for attempt in range(1, retries + 1):
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:

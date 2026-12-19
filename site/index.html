@@ -65,7 +65,47 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
 .sec h2 { font-size: 19px; margin: 0; font-weight: 700; }
 .sec button, .sec a { color: var(--ink2); font-size: 14px; text-decoration: none; }
 
-/* readiness hero */
+/* readiness card */
+.rhero { position: relative; border-radius: var(--r-xl); overflow: hidden; color: #fff; padding: 20px; background: #0b1b3a; box-shadow: var(--shadow); }
+.rhero svg.bgart { position: absolute; inset: auto 0 0 0; width: 100%; height: 55%; }
+.rhero .lbl { position: relative; font-size: 13px; color: #9fb2d6; }
+.rhero h2 { position: relative; margin: 6px 0 0; font-size: 34px; line-height: .98; font-weight: 900; letter-spacing: -.5px; }
+.rhero h2 span { color: transparent; -webkit-text-stroke: 1.3px #5ad1ff; }
+.rhero .row { position: relative; display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.gauge { position: relative; width: 150px; height: 150px; flex: none; }
+.gauge .c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.gauge .c b { font-size: 60px; font-weight: 800; line-height: .9; }
+.gauge .c span { font-size: 12px; color: #9fb2d6; }
+.rhero .txt { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.bandpill { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.12); font-size: 14px; font-weight: 700; }
+.bandpill i { width: 9px; height: 9px; border-radius: 50%; }
+.rhero .adv { font-size: 14px; line-height: 1.45; color: #d7e1f3; }
+.rhero .lim { font-size: 12px; color: #9fb2d6; }
+.rhero .lim b { color: #fff; }
+.rhero .stats { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; padding: 10px 4px; }
+.rhero .stats div { text-align: center; } .rhero .stats b { display: block; font-size: 18px; } .rhero .stats span { font-size: 11px; color: #c6d3ea; }
+.modes { display: flex; gap: 10px; margin: 18px 0 4px; }
+.mode { min-height: 46px; padding: 0 22px; border-radius: 16px; background: #fff; color: var(--ink2); font-weight: 600; border: 1px solid var(--line); }
+.mode.on { background: var(--black); color: #fff; border-color: var(--black); box-shadow: 0 8px 18px rgba(0,0,0,.18); }
+.factor { display: block; width: 100%; text-align: right; background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 14px 16px; margin-top: 10px; }
+.factor .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.factor .nm { font-weight: 700; } .factor .wt { font-size: 12px; color: var(--ink2); }
+.factor .rt { display: flex; align-items: center; gap: 10px; flex: none; }
+.factor .pl { font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; }
+.factor .sc { font-size: 26px; font-weight: 800; width: 44px; text-align: left; }
+.factor .bar { height: 6px; border-radius: 3px; background: #e7ebf2; margin-top: 10px; overflow: hidden; direction: ltr; }
+.factor .bar i { display: block; height: 6px; border-radius: 3px; }
+.factor .det { font-size: 13px; line-height: 1.55; color: var(--ink2); margin-top: 10px; }
+.next { background: #2f6bff; color: #fff; border-radius: 26px; padding: 18px; margin-top: 14px; }
+.next .k { font-size: 12px; color: #d6e3ff; }
+.next .m { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: 6px; }
+.next .t { font-size: 21px; font-weight: 800; line-height: 1.2; } .next .s { font-size: 14px; color: #e6eeff; margin-top: 2px; }
+.next .cd b { display: block; font-size: 44px; font-weight: 800; line-height: .9; text-align: left; } .next .cd span { font-size: 12px; color: #d6e3ff; }
+.next .tip { margin-top: 12px; font-size: 13px; background: rgba(255,255,255,.14); border-radius: 12px; padding: 8px 10px; }
+.split { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 10px 0 6px; direction: ltr; gap: 2px; }
+.split i { display: block; height: 100%; }
+.prs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* readiness hero (old TSB card, used when there is no readiness yet) */
 .hero { position: relative; border-radius: var(--r-xl); overflow: hidden; color: #fff; padding: 22px; min-height: 210px;
   background: linear-gradient(160deg, var(--blue-1) 0%, var(--blue-2) 55%, var(--blue-3) 100%); box-shadow: var(--shadow); }
 .hero svg.art { position: absolute; inset: auto 0 0 0; width: 100%; height: 62%; }
@@ -299,13 +339,29 @@ async function getJSON(name) { const r = await fetch(name + "?t=" + Date.now(), 
 /* ================= state ================= */
 const S = { env: null, key: null, data: null, acts: [], well: {}, days: [], streams: null, status: null, tab: "home", filter: "all", range: 90 };
 
+async function cached(name) {
+  try { const c = await caches.open("app-v1"); const r = await c.match(new URL(name, location.href).href); return r ? await r.json() : null; }
+  catch { return null; }
+}
 async function start() {
-  try { S.env = await getJSON("data.enc.json"); }
-  catch (e) { $("err").textContent = "לא הצלחתי לטעון את הנתונים"; return; }
-  const saved = await loadKey();
-  if (saved && saved.salt === S.env.salt) {
-    try { return open(await decryptEnv(S.env, saved.key), saved.key); } catch { await forgetKey(); }
+  // Open at once from the copy the service worker kept, then fetch the fresh one in the background.
+  const [saved, local] = await Promise.all([loadKey(), cached("data.enc.json")]);
+  if (local && saved && saved.salt === local.salt) {
+    try { S.env = local; open(await decryptEnv(local, saved.key), saved.key); } catch { S.env = null; }
   }
+  let fresh;
+  try { fresh = await getJSON("data.enc.json"); }
+  catch (e) { if (!S.env) $("err").textContent = "לא הצלחתי לטעון את הנתונים"; return; }
+  if (S.data && S.env && fresh.ct === S.env.ct) return;          // already showing the latest
+  const sameSalt = S.env && S.env.salt === fresh.salt;
+  const key = (S.key && sameSalt) ? S.key : (saved && saved.salt === fresh.salt ? saved.key : null);
+  S.env = fresh;
+  if (!key) {                                                     // data re-encrypted (new password): ask again
+    if (S.data) { await forgetKey(); location.reload(); }
+    return;
+  }
+  try { open(await decryptEnv(fresh, key), key, !!S.data); }
+  catch { await forgetKey(); if (S.data) location.reload(); }
 }
 $("lockForm").addEventListener("submit", async ev => {
   ev.preventDefault();
@@ -331,7 +387,7 @@ function parseActs(acts, ids) {
   }).sort((x, y) => y.start.localeCompare(x.start));
 }
 
-function open(data, key) {
+function open(data, key, refresh) {
   S.data = data; S.key = key;
   S.acts = parseActs(data.acts || {}, data.ids || {});
   S.well = JSON.parse(JSON.stringify(data.well || {}));
@@ -356,13 +412,18 @@ function open(data, key) {
   S.days = Object.keys(S.well).sort();
   document.querySelector('meta[name="theme-color"]').content = "#ffffff";
   $("lock").classList.add("hidden"); $("app").classList.remove("hidden"); $("tabbar").classList.remove("hidden");
+  if (refresh) { if ($("detail").classList.contains("hidden")) render(true); return; }  // newer data arrived: repaint in place
+  cached("status.json").then(s => { if (s && !S.status) { S.status = s; refreshStatusBits(); } });
   getJSON("status.json").then(s => { S.status = s; refreshStatusBits(); }).catch(() => {});
   loadStreams();
   route();
   pendingTarget();
 }
 async function loadStreams() {
-  try { S.streams = await decryptEnv(await getJSON("streams.enc.json"), S.key); } catch { S.streams = {}; }
+  try { S.streams = await decryptEnv((await cached("streams.enc.json")) || await getJSON("streams.enc.json"), S.key); } catch { S.streams = null; }
+  getJSON("streams.enc.json").then(async env => { const st = await decryptEnv(env, S.key); const had = S.streams; S.streams = st;
+    if (!had) { if (!$("detail").classList.contains("hidden")) route(); else if (S.tab === "home") render(true); } }).catch(() => { if (!S.streams) S.streams = {}; });
+  if (!S.streams) return;
   // repaint art that depends on streams
   if (!$("detail").classList.contains("hidden")) route(); else if (S.tab === "home") render(true);
 }
@@ -391,6 +452,8 @@ function bind() {
   $("app").querySelectorAll("[data-act]").forEach(el => el.addEventListener("click", () => { location.hash = "#/a/" + encodeURIComponent(el.dataset.act); }));
   $("app").querySelectorAll("[data-filter]").forEach(el => el.addEventListener("click", () => { S.filter = el.dataset.filter; render(true); }));
   $("app").querySelectorAll("[data-range]").forEach(el => el.addEventListener("click", () => { S.range = Number(el.dataset.range); render(true); }));
+  $("app").querySelectorAll("[data-mode]").forEach(el => el.addEventListener("click", () => { S.mode = el.dataset.mode; render(true); }));
+  $("app").querySelectorAll("[data-factor]").forEach(el => el.addEventListener("click", () => { S.openFactor = S.openFactor === el.dataset.factor ? "" : el.dataset.factor; render(true); }));
   $("app").querySelectorAll("[data-go]").forEach(el => el.addEventListener("click", () => { location.hash = "#/" + el.dataset.go; }));
   const pb = $("pushBtn"); if (pb) pb.addEventListener("click", enablePush);
   const lk = $("lockNow"); if (lk) lk.addEventListener("click", async () => { await forgetKey(); location.hash = ""; location.reload(); });
@@ -443,6 +506,102 @@ function artSVG(a, { w = 300, h = 330, bottom = 0.62 } = {}) {
     <rect width="${w}" height="${h}" fill="url(#${id})"/>${layers}<rect width="${w}" height="${h}" fill="url(#${id}s)"/></svg>`;
 }
 
+/* ================= readiness ================= */
+const BANDS = { prime: ["שיא", "#b48cff"], high: ["גבוה", "#5ad1ff"], moderate: ["בינוני", "#5fd38d"], low: ["נמוך", "#ffab4c"], poor: ["חלש", "#ff6b6b"] };
+const FACTORS = [["sleep", "שינה הלילה", 25], ["recovery", "זמן התאוששות", 20], ["hrv", "מצב HRV", 20], ["load", "עומס חריף", 15], ["sleep_hist", "שינה ב-3 לילות", 10], ["stress", "סטרס ב-3 ימים", 10]];
+function bandOf(v) { return v >= 95 ? "prime" : v >= 75 ? "high" : v >= 50 ? "moderate" : v >= 25 ? "low" : "poor"; }
+function lastReady() { const r = S.data.readiness || {}; const d = Object.keys(r).sort().pop(); return d ? { day: d, ...r[d] } : null; }
+function advice(b) { return { prime: "יום מצוין לאימון קשה או למרוץ.", high: "יום טוב לאימון איכות או אינטרוולים.", moderate: "אימון רגיל בסדר. עדיף לא להוסיף עצימות.", low: "עדיף אימון קל או התאוששות פעילה.", poor: "יום מנוחה. הגוף צריך להתאושש." }[b] || ""; }
+function factorText(k, f) {
+  const H = h => hm(h * 60).replace(" שע׳", "");
+  if (k === "sleep") return f.score != null ? `ציון שינה ${f.score}${f.h ? `, ${H(f.h)} שעות` : ""}.` : `${H(f.h)} שעות שינה מול צורך של ${H(f.need)}.`;
+  if (k === "recovery") return f.hours > 0 ? `נשארו כ-${f.hours} שעות התאוששות מהאימונים האחרונים.` : "אין התאוששות פתוחה מהאימונים האחרונים.";
+  if (k === "hrv") return f.base != null ? `HRV לילי ${f.hrv} ms מול בסיס אישי של ${f.base} (30 יום).` : `HRV לילי ${f.hrv} ms, סטטוס Garmin: ${f.status}.`;
+  if (k === "load") return `העומס השבועי פי ${f.acwr} מהעומס הכרוני. טווח בריא: 0.8 עד 1.3.`;
+  if (k === "sleep_hist") return `ממוצע 3 לילות: ${H(f.avg_h)} שעות, מול צורך של ${H(f.need)}.`;
+  if (k === "stress") return `סטרס ממוצע ב-3 הימים האחרונים: ${f.avg} (מתוך 100).`;
+  return "";
+}
+function gaugeSVG(score, color) {
+  const cx = 75, cy = 75, r = 62, st = 135, sw = 270;
+  const pt = a => { const t = a * Math.PI / 180; return `${(cx + r * Math.cos(t)).toFixed(1)} ${(cy + r * Math.sin(t)).toFixed(1)}`; };
+  const arc = fr => `M ${pt(st)} A ${r} ${r} 0 ${sw * fr > 180 ? 1 : 0} 1 ${pt(st + sw * Math.max(0.005, fr))}`;
+  return `<svg viewBox="0 0 150 150" width="150" height="150" role="img" aria-label="מוכנות ${score} מתוך 100">
+    <path d="${arc(1)}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="11" stroke-linecap="round"/>
+    <path d="${arc(score / 100)}" fill="none" stroke="${color}" stroke-width="11" stroke-linecap="round"/></svg>`;
+}
+function readyHero(r, ctl, atl, tsb) {
+  const [bn, bc] = BANDS[r.band] || ["", "#5ad1ff"];
+  const lim = FACTORS.find(f => f[0] === r.limiter);
+  const when = r.day === dayKey(new Date()) ? "היום" : fmtShort(new Date(r.day));
+  return `<div class="rhero">
+    <svg class="bgart" viewBox="0 0 400 140" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 140 L0 92 L70 62 L120 84 L190 34 L250 78 L300 52 L400 86 L400 140Z" fill="#fff" fill-opacity=".04"/>
+      <path d="M0 140 L0 112 L90 88 L160 108 L240 76 L320 104 L400 92 L400 140Z" fill="#2f6bff" fill-opacity=".18"/></svg>
+    <div class="lbl">מוכנות לאימון · ${when}</div>
+    <h2>מוכן<br><span>לאימון?</span></h2>
+    <div class="row">
+      <div class="gauge">${gaugeSVG(r.score, bc)}<div class="c"><b class="num">${r.score}</b><span>מתוך 100</span></div></div>
+      <div class="txt"><div class="bandpill"><i style="background:${bc}"></i>${bn}</div>
+        <div class="adv">${advice(r.band)}</div>
+        ${lim ? `<div class="lim">הגורם המגביל: <b>${lim[1]}</b></div>` : ""}</div>
+    </div>
+    <div class="stats glass">
+      <div><b class="num">${ctl ? Math.round(ctl.v) : "–"}</b><span>כושר CTL</span></div>
+      <div><b class="num">${atl ? Math.round(atl.v) : "–"}</b><span>עייפות ATL</span></div>
+      <div><b class="num">${tsb == null ? "–" : (tsb > 0 ? "+" : "") + tsb}</b><span>כושר יומי TSB</span></div>
+    </div></div>`;
+}
+function factorsHTML(r) {
+  const col = v => v >= 75 ? ["טוב", "#e3f6ea", "#17663a", "#3bb273"] : v >= 50 ? ["בינוני", "#fff2dc", "#7a4b00", "#f2a33a"] : ["נמוך", "#ffe4e4", "#8f1f1f", "#e5534b"];
+  return FACTORS.filter(([k]) => r.factors[k]).map(([k, name, w]) => {
+    const f = r.factors[k], c = col(f.v), open = S.openFactor === k;
+    return `<button class="factor" data-factor="${k}" aria-expanded="${open}">
+      <div class="top"><div><div class="nm">${name}</div><div class="wt">משקל ${w}%</div></div>
+        <div class="rt"><span class="pl" style="background:${c[1]};color:${c[2]}">${c[0]}</span><b class="sc num">${f.v}</b></div></div>
+      <div class="bar"><i style="width:${f.v}%;background:${c[3]}"></i></div>
+      ${open ? `<div class="det">${esc(factorText(k, f))}</div>` : ""}</button>`;
+  }).join("") + `<p style="color:var(--ink2);font-size:12px;line-height:1.6;margin:12px 2px 0">ממוצע משוקלל של הגורמים, ועונש לגורם החלש ביותר: גורם אחד גרוע מוריד את הציון גם כשהשאר טובים. ${Object.keys(r.factors).length < 6 ? "גורם בלי נתונים לא נספר." : ""}</p>`;
+}
+function nextEvent() {
+  const now = dayKey(new Date()) + " 00:00";
+  return (S.data.events || []).filter(e => e.start >= now).sort((a, b) => a.start.localeCompare(b.start))[0] || null;
+}
+function nextHTML(r) {
+  const e = nextEvent();
+  if (!e) return `<div class="next"><div class="k">האימון הבא</div><div class="t" style="margin-top:6px">אין אימון מתוכנן</div>
+    <div class="s">אימונים ומרוצים שתוסיף ללוח השנה של Intervals יופיעו כאן.</div></div>`;
+  const d = toDate(e.start), hours = Math.max(0, Math.round((d - Date.now()) / 36e5));
+  const race = e.cat.startsWith("RACE");
+  const bits = [e.km && `${e.km} ק״מ`, e.min && hm(e.min), e.load && `עומס ${e.load}`].filter(Boolean).join(" · ");
+  const tip = !r ? "" : r.score >= 75 ? "המוכנות גבוהה: אפשר לבצע כמתוכנן." : r.score >= 50 ? "המוכנות בינונית: כמתוכנן, בלי להוסיף עצימות או מרחק." : "המוכנות נמוכה: כדאי להקל או להחליף באימון קל.";
+  return `<div class="next"><div class="k">${race ? "המרוץ הבא" : "האימון הבא"}</div>
+    <div class="m"><div><div class="t">${esc(e.name || (SPORTS[e.sport] || SPORTS.O).name)}</div>
+      <div class="s">${d.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "numeric" })} · ${n(e.start.slice(11))}${bits ? " · " + bits : ""}</div></div>
+      <div class="cd"><b class="num">${hours >= 48 ? Math.round(hours / 24) : hours}</b><span>${hours >= 48 ? "ימים" : "שעות"}</span></div></div>
+    ${tip ? `<div class="tip">${tip}</div>` : ""}</div>`;
+}
+function easyHardHTML() {
+  const wk = S.acts.filter(a => (Date.now() - a.date) / 864e5 < 7 && a.z12 != null && a.min);
+  if (!wk.length) return "";
+  const tot = wk.reduce((t, a) => t + a.min, 0), easy = wk.reduce((t, a) => t + a.min * a.z12 / 100, 0);
+  const pe = Math.round(easy / tot * 100);
+  return `<div class="sec"><h2>קל מול קשה, 7 ימים</h2></div><div class="panel" style="margin-top:0">
+    <div class="split" role="img" aria-label="${pe}% מהזמן באזורים 1-2"><i style="width:${pe}%;background:${C.blue}"></i><i style="width:${100 - pe}%;background:${C.orange}"></i></div>
+    <div class="legend" style="margin-top:4px"><span><i style="background:${C.blue}"></i>קל (Z1–2) ${n(pe + "%")}</span><span><i style="background:${C.orange}"></i>קשה (Z3+) ${n(100 - pe + "%")}</span></div>
+    <div class="note" style="margin-top:8px">${pe >= 75 ? "קרוב ליעד של 80/20." : "פחות מ-80% קל: כדאי להוסיף ריצות קלות או להוריד קצב בהן."}</div></div>`;
+}
+function prsHTML() {
+  const runs = S.acts.filter(a => a.sport === "R" && a.km && a.pace && paceSec(a.pace));
+  if (!runs.length) return "";
+  const best = minKm => runs.filter(a => a.km >= minKm).sort((x, y) => paceSec(x.pace) - paceSec(y.pace))[0];
+  const longest = runs.slice().sort((x, y) => y.km - x.km)[0];
+  const rows = [["5 ק״מ ומעלה", best(5)], ["10 ק״מ ומעלה", best(10)], ["חצי מרתון ומעלה", best(21.1)]].filter(r => r[1]);
+  return `<div class="sec"><h2>שיאים אישיים</h2><span style="color:var(--ink2);font-size:13px">קצב ממוצע הכי מהיר</span></div>
+  <div class="prs">${rows.map(([l, a]) => tile("speed", l, a.pace, fmtShort(a.date))).join("")}
+    ${tile("route", "הריצה הארוכה", longest.km.toFixed(1), `ק״מ · ${fmtShort(longest.date)}`)}</div>`;
+}
+
 /* ================= views ================= */
 function greeting() { const h = new Date().getHours(); return h < 5 ? "לילה טוב" : h < 12 ? "בוקר טוב" : h < 17 ? "צהריים טובים" : h < 21 ? "ערב טוב" : "לילה טוב"; }
 function speedStr(a) {
@@ -474,46 +633,53 @@ function viewHome() {
   const chips = [["all", "הכול"], ...sports.map(s => [s, SPORTS[s].name])];
   if (!chips.some(c => c[0] === S.filter)) S.filter = "all";
   const shown = S.acts.filter(a => S.filter === "all" || a.sport === S.filter).slice(0, 12);
-
   const wk = weekStats(0), prev = weekStats(1);
   const delta = (cur, old, fmt) => old ? `${cur >= old ? "▲" : "▼"} ${fmt(Math.abs(cur - old))} מהשבוע שעבר` : "שבוע ראשון במעקב";
   const hrvAvg = avgWell("hrv", 7), rhrAvg = avgWell("rhr", 7);
-  const wkAgo = dayKey(new Date(Date.now() - 7 * 864e5)), ctlAgo = S.days.filter(d => d <= wkAgo && S.well[d].ctl != null).pop();
-  const ramp = ctl && ctlAgo ? ctl.v - S.well[ctlAgo].ctl : null;
+  const r = lastReady();
+  const mode = S.mode || "recovery";
 
-  return header(`${greeting()} 👋`, fmtDay(new Date())) + `
+  const hero = r ? readyHero(r, ctl, atl, tsb) : `
   <div class="hero">
     <svg class="art" viewBox="0 0 400 140" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 140 L0 90 L60 60 L110 85 L170 30 L230 75 L280 50 L340 80 L400 55 L400 140Z" fill="#fff" fill-opacity=".08"/>
-      <path d="M0 140 L0 110 L80 85 L150 105 L220 70 L300 100 L360 85 L400 95 L400 140Z" fill="#fff" fill-opacity=".1"/></svg>
+      <path d="M0 140 L0 90 L60 60 L110 85 L170 30 L230 75 L280 50 L340 80 L400 55 L400 140Z" fill="#fff" fill-opacity=".08"/></svg>
     <div class="label">כושר יומי (TSB)</div>
     <div class="big num">${tsb == null ? "–" : (tsb > 0 ? "+" : "") + tsb}</div>
     <div class="state">${ic(fs.i)}${fs.t}</div>
-    <div class="stats glass">
-      <div><b class="num">${ctl ? Math.round(ctl.v) : "–"}</b><span>כושר CTL</span></div>
+    <div class="stats glass"><div><b class="num">${ctl ? Math.round(ctl.v) : "–"}</b><span>כושר CTL</span></div>
       <div><b class="num">${atl ? Math.round(atl.v) : "–"}</b><span>עייפות ATL</span></div>
-      <div><b class="num">${S.acts.length ? Math.round(S.acts.filter(a => (Date.now() - a.date) / 864e5 < 7).reduce((s, a) => s + (a.load || 0), 0)) : "–"}</b><span>עומס 7 ימים</span></div>
-    </div>
-  </div>
+      <div><b class="num">${Math.round(wk.load)}</b><span>עומס השבוע</span></div></div></div>`;
 
-  <div class="sec"><h2>אימונים אחרונים</h2><button data-go="log">הכול</button></div>
-  <div class="chips">${chips.map(([k, t]) => `<button class="chip ${S.filter === k ? "on" : ""}" data-filter="${k}">${t}</button>`).join("")}</div>
-  <div class="rail">${shown.map(cardHTML).join("") || '<div class="empty">אין אימונים עדיין</div>'}</div>
-
-  <div class="sec" style="margin-top:12px"><h2>התאוששות</h2></div>
+  const recovery = `
+  ${r ? `<div class="sec" style="margin-top:14px"><h2>מה קובע את הציון</h2><span style="color:var(--ink2);font-size:13px">נגיעה לפירוט</span></div>${factorsHTML(r)}` : ""}
+  <div class="sec"><h2>התאוששות</h2></div>
   <div class="tiles">
     ${tile("heart", "HRV לילי", hrv ? hrv.v : "–", hrvAvg ? `ממוצע 7 ימים ${Math.round(hrvAvg)}` : "")}
     ${tile("wave", "דופק מנוחה", rhr ? rhr.v : "–", rhrAvg ? `ממוצע 7 ימים ${Math.round(rhrAvg)}` : "")}
     ${tile("moon", "שינה", sleep ? hm(sleep.v * 60).replace(" שע׳", "") : "–", sleep ? (sleep.day === dayKey(new Date()) ? "הלילה" : fmtShort(new Date(sleep.day))) : "")}
-    ${tile("bolt", "שינוי כושר", ramp == null ? "–" : (ramp > 0 ? "+" : "") + ramp.toFixed(1), "CTL מול לפני שבוע")}
+    ${tile("flame", "עומס 7 ימים", Math.round(S.acts.filter(a => (Date.now() - a.date) / 864e5 < 7).reduce((t, a) => t + (a.load || 0), 0)), "סכום העומס")}
   </div>
+  ${dayTiles()}`;
 
-  ${dayTiles()}
-  <div class="sec"><h2>השבוע</h2></div>
+  const training = `
+  ${nextHTML(r)}
+  <div class="sec"><h2>אימונים אחרונים</h2><button data-go="log">הכול</button></div>
+  <div class="chips">${chips.map(([k, t]) => `<button class="chip ${S.filter === k ? "on" : ""}" data-filter="${k}">${t}</button>`).join("")}</div>
+  <div class="rail">${shown.map(cardHTML).join("") || '<div class="empty">אין אימונים עדיין</div>'}</div>
+  <div class="sec" style="margin-top:12px"><h2>השבוע</h2></div>
   <div class="tiles">
     ${tile("clock", "זמן אימון", wk.min ? hm(wk.min).replace(" שע׳", "").replace(" דק׳", "′") : "0", `${wk.count} אימונים · עומס ${Math.round(wk.load)}`)}
     ${tile("route", "מרחק", wk.km.toFixed(1), delta(wk.km, prev.km, x => x.toFixed(1) + " ק״מ"))}
-  </div>`;
+  </div>
+  ${easyHardHTML()}
+  ${prsHTML()}`;
+
+  return header(`${greeting()} 👋`, fmtDay(new Date())) + hero + `
+  <div class="modes" role="tablist">
+    <button class="mode ${mode === "recovery" ? "on" : ""}" data-mode="recovery" role="tab" aria-selected="${mode === "recovery"}">התאוששות</button>
+    <button class="mode ${mode === "training" ? "on" : ""}" data-mode="training" role="tab" aria-selected="${mode === "training"}">אימון</button>
+  </div>
+  ${mode === "recovery" ? recovery : training}`;
 }
 function dayTiles() {
   const bb = lastWell("bb_now") || lastWell("bb_max"), st = lastWell("stress"), kc = lastWell("kcal"), sp = lastWell("steps");
@@ -569,6 +735,7 @@ function viewTrends() {
   const ranges = [[30, "30 יום"], [90, "90 יום"], [365, "שנה"]];
   return header("מגמות", "כושר, עייפות והתאוששות") + `
   <div class="chips">${ranges.map(([r, t]) => `<button class="chip ${S.range === r ? "on" : ""}" data-range="${r}">${t}</button>`).join("")}</div>
+  <div class="panel"><h3>מוכנות לאימון</h3><div class="note">ציון יומי 1–100, מחושב כל בוקר</div><div class="chart" id="chReady"></div></div>
   <div class="panel"><h3>כושר ועייפות</h3><div class="note">CTL הוא ממוצע העומס ל-6 שבועות, ATL לשבוע</div>
     <div class="legend"><span><i style="background:${C.blue}"></i>כושר (CTL)</span><span><i style="background:${C.orange}"></i>עייפות (ATL)</span></div>
     <div class="chart" id="chFit"></div></div>
@@ -582,6 +749,9 @@ function drawTrends() {
   const since = new Date(); since.setDate(since.getDate() - S.range); const sinceK = dayKey(since);
   const days = S.days.filter(d => d >= sinceK);
   const pts = k => days.map(d => ({ x: new Date(d), y: S.well[d][k] ?? null }));
+  const rd = S.data.readiness || {};
+  const rdays = Object.keys(rd).filter(d => d >= sinceK).sort();
+  lineChart($("chReady"), [{ name: "מוכנות", color: C.blue, pts: rdays.map(d => ({ x: new Date(d), y: rd[d].score })) }], { fmt: v => `${Math.round(v)} · ${BANDS[bandOf(v)][0]}` });
   lineChart($("chFit"), [{ name: "כושר", color: C.blue, pts: pts("ctl") }, { name: "עייפות", color: C.orange, pts: pts("atl") }], { fmt: v => Math.round(v) });
   barChart($("chTsb"), days.map(d => { const w = S.well[d]; return { x: new Date(d), y: w.ctl != null && w.atl != null ? Math.round(w.ctl - w.atl) : null }; }),
     { name: "TSB", color: v => (v >= 0 ? C.blue : C.red), fmt: v => (v > 0 ? "+" : "") + v });

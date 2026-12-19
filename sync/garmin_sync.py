@@ -62,10 +62,15 @@ FIELDS = {
         "rem_s": ["remSleepSeconds", "dailySleepDTO.remSleepSeconds"],
         "awake_s": ["awakeSleepSeconds", "dailySleepDTO.awakeSleepSeconds"],
         "sleep_score": ["sleepScores.overall.value", "overallSleepScore", "sleepScore", "dailySleepDTO.sleepScores.overall.value"],
+        "sleep_need_min": ["sleepNeed.actual"],
+        "sleep_stress": ["avgSleepStress"],
+        "sleep_hr": ["avgHeartRate"],
+        "sleep_resp": ["averageRespirationValue"],
     },
     "hrv": {
         "hrv": ["lastNightAvg", "lastNightAverage", "hrvSummary.lastNightAvg"],
         "hrv_high": ["lastNight5MinHigh"],
+        "hrv_week": ["weeklyAvg"],
         "hrv_status": ["status", "hrvSummary.status"],
     },
     "bb": {

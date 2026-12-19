@@ -18,9 +18,10 @@ YDAY = (date.today() - timedelta(days=1)).isoformat()
 
 def fake_getter(path, params):
     if "dailysummaries" in path:
-        return [{"calendarDate": TODAY, "totalKilocalories": 2650.0, "activeKilocalories": 800.0, "bmrKilocalories": 1850.0,
-                 "totalSteps": 12034, "restingHeartRate": 47, "averageStressLevel": 28, "bodyBatteryHighestValue": 88,
-                 "bodyBatteryLowestValue": 21, "bodyBatteryAtWakeTime": 80}]
+        # shape seen on a live response
+        return [{"calendarDate": TODAY, "calories": {"burnedTotal": 2650.0, "burnedActive": 800.0, "burnedResting": 1850.0},
+                 "movement": {"steps": {"value": 12034}}, "heartRate": {"restingValue": 47}, "stress": {"avgLevel": 28},
+                 "bodyBattery": {"maxValue": 88, "minValue": 21, "latestValue": 64}, "respiration": {"avgValue": 14.2}}]
     if "dailySleepSummariesByDate" in path:
         return {"sleepSummaries": [{"calendarDate": TODAY, "sleepTimeSeconds": 26640, "deepSleepSeconds": 5400,
                                     "remSleepSeconds": 6300, "lightSleepSeconds": 14940, "awakeSleepSeconds": -1,
@@ -45,6 +46,8 @@ class Shape(unittest.TestCase):
         self.assertEqual(t["rhr"], 47)
         self.assertEqual(t["stress"], 28)
         self.assertEqual(t["bb_max"], 88)          # summary wins over the body battery endpoint
+        self.assertEqual(t["bb_now"], 64)
+        self.assertEqual(t["resp"], 14.2)
         self.assertEqual(t["sleep_h"], 7.4)
         self.assertEqual(t["deep_h"], 1.5)
         self.assertNotIn("awake_h", t)             # -1 = no data

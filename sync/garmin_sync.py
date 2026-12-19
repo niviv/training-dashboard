@@ -39,15 +39,21 @@ ENDPOINTS = [
 # Our short name -> candidate Garmin field paths (dotted for nested). First non-empty wins.
 FIELDS = {
     "summary": {
-        "kcal": ["totalKilocalories", "totalCalories"],
-        "kcal_act": ["activeKilocalories", "activeCalories"],
-        "kcal_bmr": ["bmrKilocalories", "bmrCalories"],
-        "steps": ["totalSteps", "steps", "totalStepCount"],
-        "rhr": ["restingHeartRate", "restingHeartRateValue"],
-        "stress": ["averageStressLevel", "avgStressLevel", "overallStressLevel"],
-        "bb_max": ["bodyBatteryHighestValue", "bodyBatteryHighValue"],
-        "bb_min": ["bodyBatteryLowestValue", "bodyBatteryLowValue"],
-        "bb_wake": ["bodyBatteryAtWakeTime", "bodyBatteryWakeValue"],
+        # field paths confirmed on a live response (2026-12-19); older names kept as fallbacks
+        "kcal": ["calories.burnedTotal", "totalKilocalories"],
+        "kcal_act": ["calories.burnedActive", "activeKilocalories"],
+        "kcal_bmr": ["calories.burnedResting", "bmrKilocalories"],
+        "steps": ["movement.steps.value", "totalSteps"],
+        "rhr": ["heartRate.restingValue", "restingHeartRate"],
+        "stress": ["stress.avgLevel", "averageStressLevel"],
+        "bb_max": ["bodyBattery.maxValue", "bodyBatteryHighestValue"],
+        "bb_min": ["bodyBattery.minValue", "bodyBatteryLowestValue"],
+        "bb_now": ["bodyBattery.latestValue"],
+        "bb_charged": ["bodyBattery.chargedValue"],
+        "bb_drained": ["bodyBattery.drainedValue"],
+        "resp": ["respiration.avgValue"],
+        "im_mod": ["intensityMinutes.moderate"],
+        "im_vig": ["intensityMinutes.vigorous"],
     },
     "sleep": {
         "sleep_s": ["sleepTimeSeconds", "totalSleepSeconds", "sleepingSeconds", "dailySleepDTO.sleepTimeSeconds"],
@@ -59,7 +65,7 @@ FIELDS = {
     },
     "hrv": {
         "hrv": ["lastNightAvg", "lastNightAverage", "hrvSummary.lastNightAvg"],
-        "hrv_week": ["weeklyAvg", "hrvSummary.weeklyAvg"],
+        "hrv_high": ["lastNight5MinHigh"],
         "hrv_status": ["status", "hrvSummary.status"],
     },
     "bb": {
@@ -216,9 +222,8 @@ def fetch(days, api_key=None, getter=None):
                     payload = getter(tpl, {"startDate": s.isoformat(), "endDate": e.isoformat()})
                 else:
                     payload = getter(tpl.format(start=s.isoformat(), end=e.isoformat()), None)
-                recs = records(payload)
-                if recs and name not in present:
-                    present[name] = sorted(set(flat_keys(recs[0])))
+                for rec in records(payload):  # union over all records: early days may be empty
+                    present.setdefault(name, set()).update(flat_keys(rec))
                 for day, vals in shape(name, payload).items():
                     result.setdefault(day, {}).update({k: v for k, v in vals.items() if k not in result.get(day, {})})
         except GarminError as e:
@@ -226,6 +231,7 @@ def fetch(days, api_key=None, getter=None):
         except (ValueError, TypeError) as e:
             errors[name] = f"unexpected response: {type(e).__name__}"
     days_out = {d: finish_day(v) for d, v in result.items()}
+    present = {k: sorted(v) for k, v in present.items()}
     return {"days": {d: v for d, v in days_out.items() if v}, "errors": errors, "present": present}
 
 

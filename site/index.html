@@ -340,7 +340,7 @@ function open(data, key) {
     const w = (S.well[d] = S.well[d] || {});
     const map = { rhr: "rhr", hrv: "hrv", sleep_h: "sleep", sleep_score: "ss" };
     for (const [gk, wk] of Object.entries(map)) if (g[gk] != null) w[wk] = g[gk];
-    for (const k of ["bb_max", "bb_min", "bb_wake", "stress", "kcal", "kcal_act", "steps", "deep_h", "rem_h", "hrv_status"]) if (g[k] != null) w[k] = g[k];
+    for (const k of ["bb_max", "bb_min", "bb_now", "stress", "kcal", "kcal_act", "steps", "deep_h", "rem_h", "hrv_status", "resp"]) if (g[k] != null) w[k] = g[k];
   }
   S.days = Object.keys(S.well).sort();
   document.querySelector('meta[name="theme-color"]').content = "#ffffff";
@@ -505,11 +505,11 @@ function viewHome() {
   </div>`;
 }
 function dayTiles() {
-  const bb = lastWell("bb_wake") || lastWell("bb_max"), st = lastWell("stress"), kc = lastWell("kcal"), sp = lastWell("steps");
+  const bb = lastWell("bb_now") || lastWell("bb_max"), st = lastWell("stress"), kc = lastWell("kcal"), sp = lastWell("steps");
   if (!bb && !st && !kc && !sp) return "";
   const when = x => x ? (x.day === dayKey(new Date()) ? "היום" : fmtShort(new Date(x.day))) : "";
   return `<div class="sec"><h2>היום</h2></div><div class="tiles">
-    ${bb ? tile("bolt", "Body Battery", bb.v, lastWell("bb_wake") ? "בהתעוררות" : "שיא יומי") : ""}
+    ${bb ? tile("bolt", "Body Battery", bb.v, lastWell("bb_now") ? "בסנכרון האחרון" : "שיא יומי") : ""}
     ${st ? tile("wave", "סטרס ממוצע", st.v, when(st)) : ""}
     ${kc ? tile("flame", "קלוריות", Math.round(kc.v).toLocaleString("he-IL"), when(kc)) : ""}
     ${sp ? tile("route", "צעדים", Math.round(sp.v).toLocaleString("he-IL"), when(sp)) : ""}</div>`;

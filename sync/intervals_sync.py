@@ -24,8 +24,10 @@ USER_AGENT = "training-dashboard/1.0"  # Cloudflare blocks the default Python-ur
 # Row layout. The key is the first two fields: "YYYY-MM-DD HH:MM|sport".
 FIELDS = [
     "start", "sport", "virtual", "cat", "name", "min", "km", "elev", "load", "hr",
-    "pace", "np", "if", "ef", "dec", "temp", "z12", "eftp",
+    "pace", "np", "if", "ef", "dec", "temp", "z12", "eftp", "gap",
 ]
+# np/ef/dec/eftp come from power; Intervals leaves them empty for runs unless it analyses running power.
+# gap = grade-adjusted pace (runs).
 
 SPORT = {
     "Run": "R", "TrailRun": "R", "VirtualRun": "R",
@@ -161,6 +163,7 @@ def to_row(act):
         "temp": _num(act.get("average_temp")),
         "z12": _num(z12),
         "eftp": _num(eftp),
+        "gap": pace_str(sport, act.get("gap")) if sport in ("R", "W") else "",
     }
     return f"{start}|{sport}", "|".join(values[f] for f in FIELDS)
 
@@ -219,6 +222,9 @@ def fetch(days, api_key=None, athlete=None):
 
     acts = api_get(f"/athlete/{athlete}/activities", params, api_key) or []
     present = sorted({k for a in acts for k, v in a.items() if v not in (None, "", [], {})})
+    # Units check without printing values: gap should be a speed close to average_speed.
+    pairs = [(a["gap"], a["average_speed"]) for a in acts if a.get("gap") and a.get("average_speed")]
+    gap_ok = sum(1 for g, v in pairs if 0.6 < g / v < 1.6)
     rows, ids, skipped = {}, {}, 0
     for a in acts:
         if a.get("source") == "STRAVA" and not a.get("moving_time"):
@@ -237,7 +243,8 @@ def fetch(days, api_key=None, athlete=None):
             c = well_compact(w)
             if c:
                 well[day] = c
-    return {"rows": rows, "ids": ids, "well": well, "skipped_strava": skipped, "present_keys": present}
+    return {"rows": rows, "ids": ids, "well": well, "skipped_strava": skipped, "present_keys": present,
+            "gap_check": f"{gap_ok}/{len(pairs)}"}
 
 
 def fetch_streams(activity_id, api_key=None):

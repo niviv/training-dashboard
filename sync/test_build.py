@@ -24,7 +24,7 @@ def act(**kw):
         "moving_time": 3762, "distance": 11940, "total_elevation_gain": 42, "icu_training_load": 95,
         "average_heartrate": 174, "average_speed": 3.174, "icu_weighted_avg_watts": None,
         "icu_intensity": 88.5, "icu_efficiency_factor": 1.23, "decoupling": 4.56,
-        "icu_hr_zone_times": [10, 30, 900, 1700, 1100], "source": "GARMIN_CONNECT",
+        "icu_hr_zone_times": [10, 30, 900, 1700, 1100], "source": "GARMIN_CONNECT", "gap": 3.2258,
     }
     base.update(kw)
     return base
@@ -45,6 +45,7 @@ class Rows(unittest.TestCase):
         self.assertEqual(field(row, "np"), "")
         self.assertEqual(field(row, "cat"), "int")
         self.assertEqual(field(row, "z12"), "1")
+        self.assertEqual(field(row, "gap"), "5:10")
 
     def test_full_year_in_key(self):
         key, _ = iv.to_row(act(start_date_local="2027-01-02T07:05:00"))

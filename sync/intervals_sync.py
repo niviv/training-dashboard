@@ -218,6 +218,7 @@ def fetch(days, api_key=None, athlete=None):
     params = {"oldest": (date.today() - timedelta(days=days)).isoformat(), "newest": newest.isoformat()}
 
     acts = api_get(f"/athlete/{athlete}/activities", params, api_key) or []
+    present = sorted({k for a in acts for k, v in a.items() if v not in (None, "", [], {})})
     rows, ids, skipped = {}, {}, 0
     for a in acts:
         if a.get("source") == "STRAVA" and not a.get("moving_time"):
@@ -236,7 +237,7 @@ def fetch(days, api_key=None, athlete=None):
             c = well_compact(w)
             if c:
                 well[day] = c
-    return {"rows": rows, "ids": ids, "well": well, "skipped_strava": skipped}
+    return {"rows": rows, "ids": ids, "well": well, "skipped_strava": skipped, "present_keys": present}
 
 
 def fetch_streams(activity_id, api_key=None):

@@ -126,6 +126,8 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None):
             for f, v in zip(intervals_sync.FIELDS, row.split("|")):
                 fill[f] += v != ""
         print("Fields filled: " + ", ".join(f"{f} {c}/{len(got['rows'])}" for f, c in fill.items()))
+        if os.environ.get("SHOW_FIELD_NAMES") == "1":  # names only, never values
+            print("API field names with data: " + " ".join(got.get("present_keys", [])))
     except intervals_sync.IntervalsError as e:
         status["sources"]["intervals"] = {"ok": False, "error": str(e)}
         print(f"Intervals failed: {e}")

@@ -36,10 +36,6 @@ def fake_getter(path, params):
     if "bodyBattery" in path:
         return [{"date": TODAY, "highestValue": 90, "lowestValue": 20,
                  "bodyBatteryValuesArray": [[NOON, "MEASURED", 70], [NOON + 600000, "MEASURED", 68], [NOON + 1200000, "MEASURED", 65]]}]
-    if "dailyStress" in path:
-        if TODAY not in path:
-            return None
-        return {"bodyBatteryValuesArray": [[NOON + i * 180000, "MEASURED", 70 - i, 2.0] for i in range(14)]}
     if "dailyHeartRate" in path:
         if params["date"] != TODAY:
             return None
@@ -74,7 +70,7 @@ class Shape(unittest.TestCase):
 
     def test_intraday_curves(self):
         c = g.fetch(3, getter=fake_getter)["intraday"]
-        self.assertEqual([v for _, v in c[TODAY]["bb"]], [68, 65, 62, 58])  # the detailed list replaces the sparse one
+        self.assertEqual([v for _, v in c[TODAY]["bb"]], [70, 68, 65])
         self.assertEqual([v for _, v in c[TODAY]["hr"]], [62, 67, 72])     # 10-minute averages, gaps skipped
         self.assertEqual([b[0] - a[0] for a, b in zip(c[TODAY]["hr"], c[TODAY]["hr"][1:])], [10, 10])
         self.assertNotIn(YDAY, c)

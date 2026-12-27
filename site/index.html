@@ -1331,7 +1331,7 @@ async function pendingTarget() {
 }
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
-  navigator.serviceWorker.addEventListener("message", ev => { if (ev.data === "new-version") toast("יש גרסה חדשה של האפליקציה", "רענון", () => location.reload(), 12000); });
+  navigator.serviceWorker.addEventListener("message", ev => { if (ev.data === "new-version") toast("האפליקציה התעדכנה", "רענון", () => location.reload(), 12000); });
 }
 let resizeT, lastW = innerWidth; window.addEventListener("resize", () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(resizeT); resizeT = setTimeout(() => { if (S.data && $("page").classList.contains("hidden")) render(true); }, 200); });
 applyTheme(); start();

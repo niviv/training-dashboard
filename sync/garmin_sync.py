@@ -97,9 +97,8 @@ FIELDS = {
     },
 }
 TIME_FIELDS = {"asof", "sleep_from", "sleep_to"}   # kept as local "YYYY-MM-DDTHH:MM"
-INTRADAY_DAYS = 2
+INTRADAY_DAYS = 2      # Body Battery comes only as turning points (this key may not read the 3-minute list)
 HR_DAY_PATH = "/wellness-service/wellness/dailyHeartRate"
-BB_DAY_PATH = "/wellness-service/wellness/dailyStress/{day}"   # Body Battery every 3 minutes; the summary has only turning points
 DATE_KEYS = ["calendarDate", "date", "summaryDate", "startDate", "sleepStartDate", "statisticsStartDate", "dailySleepDTO.calendarDate"]
 
 
@@ -309,17 +308,6 @@ def fetch(days, api_key=None, getter=None):
         errors["hr_day"] = str(e)
     except (ValueError, TypeError) as e:
         errors["hr_day"] = f"unexpected response: {type(e).__name__}"
-    for day in recent:                              # optional detail: without it the turning points are used
-        try:
-            payload = getter(BB_DAY_PATH.format(day=day), {})
-            if isinstance(payload, dict):
-                present.setdefault("bb_day", set()).update(flat_keys(payload))
-                c = curve(payload.get("bodyBatteryValuesArray"), day, 0, 100, 10)
-                if len(c) > len(intraday.get(day, {}).get("bb", [])):
-                    intraday.setdefault(day, {})["bb"] = c
-        except (GarminError, ValueError, TypeError) as e:
-            print(f"Detailed Body Battery not available ({type(e).__name__})")
-            break
     days_out = {d: finish_day(v) for d, v in result.items()}
     present = {k: sorted(v) for k, v in present.items()}
     return {"days": {d: v for d, v in days_out.items() if v}, "intraday": intraday, "errors": errors, "present": present}

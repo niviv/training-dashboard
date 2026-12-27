@@ -84,7 +84,7 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
 .sec h2 { font-size: 20px; font-weight: 800; letter-spacing: -.3px; } .sec span, .sec button { color: var(--ink2); font-size: 13px; }
 .card { background: var(--card); border-radius: var(--r); padding: 16px; margin-top: 12px; width: 100%; display: block; }
 button.card:active, button.half:active { background: var(--raise); }
-nav.tabbar { position: fixed; inset: auto 0 0 0; z-index: 10; background: var(--card); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px 6px calc(var(--safe-b) + 6px); }
+nav.tabbar { position: fixed; inset: auto 0 0 0; z-index: 10; background: var(--card); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px max(6px, calc(50% - 280px)) calc(var(--safe-b) + 6px); }
 nav.tabbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--ink3); font-size: 11px; font-weight: 600; min-height: 46px; justify-content: center; }
 nav.tabbar button.on { color: var(--ink); } nav.tabbar button.on svg { color: var(--track); }
 nav.tabbar .plus { color: var(--ink); } nav.tabbar .plus i { width: 50px; height: 50px; margin-top: -26px; border-radius: 50%; background: var(--track); color: var(--on-track); display: grid; place-items: center; border: 4px solid var(--bg); box-sizing: content-box; }
@@ -853,7 +853,7 @@ function addTable(el, series, o) {
 /* A day's curve, midnight to midnight. rows: [[minute, value]] */
 function dayCurve(el, head, rows, name, color, o = {}) {
   const clock = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-  const pts = []; let prev = null; for (const [x, y] of rows) { if (prev != null && x - prev > 45) pts.push({ x: prev + 5, y: null }, { x: prev + 6, y: null }); pts.push({ x, y }); prev = x; }
+  const pts = []; let prev = null; for (const [x, y] of rows) { if (prev != null && x - prev > (o.hole || 45)) pts.push({ x: prev + 5, y: null }, { x: prev + 6, y: null }); pts.push({ x, y }); prev = x; }
   lineChart(el, [{ name, color, pts, area: true }], { fmt: v => String(Math.round(v)), dom: [0, 1440], ticks: [[0, "00"], [360, "06"], [720, "12"], [1080, "18"], [1425, "24"]], when: clock, h: 128, gap: 1, table: false, head, ...o });
 }
 
@@ -903,10 +903,11 @@ function viewHome() {
   if (!S.garmin[d]) h += `<div class="notice">${ic("watch")}<div><b>אין נתונים מהשעון ${isT ? "היום" : "ביום הזה"}</b><span class="mut">${isT ? "פותחים את Garmin Connect בטלפון כדי שהשעון יסתנכרן. הנתונים יופיעו כאן בסנכרון הבא." : "השעון לא סונכרן או לא היה על היד."}</span></div></div>`;
 
   if (g.bb_max != null) {
-    const has = cur.bb?.length > 2, now = isT && g.bb_now != null ? g.bb_now : g.bb_max;
-    h += `<button class="card" data-go="m/bb">${mhead("battery", "var(--bb)", "Body Battery", now, isT && g.bb_now != null ? "עכשיו" : "שיא היום", `${g.bb_charged != null ? `נטען <b class="num">+${g.bb_charged}</b><br>` : ""}${g.bb_drained != null ? `התרוקן <b class="num">−${g.bb_drained}</b>` : `טווח <b class="num">${g.bb_min}–${g.bb_max}</b>`}`)}
+    const has = cur.bb?.length > 2, now = isT && g.bb_now != null ? g.bb_now : g.bb_max, at = isT && g.asof?.slice(0, 10) === d ? +g.asof.slice(11, 13) * 60 + +g.asof.slice(14, 16) : null;
+    const line = has ? cur.bb.concat(at && g.bb_now != null && at > cur.bb[cur.bb.length - 1][0] ? [[at, g.bb_now]] : []) : [], stale = at != null && (Date.now() - new Date(g.asof)) > 45 * 60000;
+    h += `<button class="card" data-go="m/bb">${mhead("battery", "var(--bb)", "Body Battery", now, isT && g.bb_now != null ? (stale ? `ב-${g.asof.slice(11)}` : "עכשיו") : "שיא היום", `${g.bb_charged != null ? `נטען <b class="num">+${g.bb_charged}</b><br>` : ""}${g.bb_drained != null ? `התרוקן <b class="num">−${g.bb_drained}</b>` : `טווח <b class="num">${g.bb_min}–${g.bb_max}</b>`}`)}
       ${has ? '<div class="chart" id="cBb"></div>' : `<div class="stack"><i style="flex:${g.bb_min || 0};background:var(--raise)"></i><i style="flex:${Math.max(1, g.bb_max - (g.bb_min || 0))};background:var(--bb)"></i><i style="flex:${Math.max(0.1, 100 - g.bb_max)};background:var(--raise)"></i></div>`}</button>`;
-    if (has) S.after.push(() => dayCurve($("cBb"), null, cur.bb, "Body Battery", "var(--bb)", { zero: true }));
+    if (has) S.after.push(() => dayCurve($("cBb"), null, line, "Body Battery", "var(--bb)", { zero: true, hole: 600 }));
   }
   if (w.sleep != null) {
     const st = [["עמוקה", g.deep_h, "var(--sl-deep)"], ["קלה", g.light_h, "var(--sl-light)"], ["REM", g.rem_h, "var(--sl-rem)"], ["ערות", g.awake_h, "var(--sl-awake)"]].map(p => [p[0], p[1] || 0, p[2], 0, hhmm((p[1] || 0) * 60)]);

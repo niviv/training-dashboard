@@ -182,7 +182,12 @@ class BuildPlan(unittest.TestCase):
             build.run(10, **kw)
             build.run(10, **kw)
             box, data, _ = build.load_store(Path(tmp), os.environ["DASHBOARD_PASSWORD"])
-        self.assertEqual(len(posted), 1)
+            self.assertEqual(len(posted), 1)
+            data["plan"][ds(0)].update(score=20, kind="recovery")            # readiness moved a lot since the plan was made
+            build.plan_today(data, ds(0), 8, {"sources": {"intervals": {"ok": True}}}, kw["post_workout"])
+            self.assertEqual(len(posted), 2)
+            build.plan_today(data, ds(0), 9, {"sources": {"intervals": {"ok": True}}}, kw["post_workout"])
+        self.assertEqual(len(posted), 2)
         self.assertEqual(posted[0][0], ds(0))
         self.assertTrue(data["plan"][ds(0)]["posted"])
         self.assertEqual(data["plan"][ds(0)]["event"], 123)

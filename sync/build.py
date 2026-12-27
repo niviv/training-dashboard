@@ -236,16 +236,23 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
     return status
 
 
+PLAN_MOVE = 15   # readiness points
+
+
 def plan_today(data, today, hour, status, post_workout):
-    """Fix today's suggested run once (after the night's data is in) and write it to the calendar."""
+    """Fix today's suggested run once (after the night's data is in) and write it to the calendar.
+    It is worked out again only if the readiness score moved a lot since (a morning check-in, late sleep data)."""
     plans = {d: p for d, p in (data.get("plan") or {}).items() if d >= (datetime.strptime(today, "%Y-%m-%d") - timedelta(days=30)).strftime("%Y-%m-%d")}
     data["plan"] = plans
     r = data["readiness"].get(today)
-    if today not in plans and r and ("sleep" in r["factors"] or hour >= 10):
+    done = any(k[:10] == today for k in data["acts"])
+    old = plans.get(today)
+    moved = old and r and not done and not old.get("own") and abs(r["score"] - old.get("score", -99)) >= PLAN_MOVE and hour <= 18
+    if r and (moved or (not old and ("sleep" in r["factors"] or hour >= 10))):
         p = planner.suggest(data, intervals_sync.FIELDS, today, r)
         if p:
-            plans[today] = p
-            print("Suggested workout: ready for today")
+            plans[today] = {**p, "score": r["score"]}   # not posted yet: the same calendar entry is overwritten
+            print("Suggested workout: " + ("updated, readiness changed" if old else "ready for today"))
     p = plans.get(today)
     if not p:
         return
@@ -253,7 +260,6 @@ def plan_today(data, today, hour, status, post_workout):
     p["own"] = any(not e.get("ours") for e in events) or None
     if not p["own"]:
         p.pop("own")
-    done = any(k[:10] == today for k in data["acts"])
     if (post_workout and status["sources"]["intervals"]["ok"] and os.environ.get("AUTO_WORKOUT", "").lower() != "off"
             and planner.should_post(p, events, done, hour)):
         try:

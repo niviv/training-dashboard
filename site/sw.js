@@ -5,7 +5,7 @@ const CACHE = "app-v1"; // keep the name: the page reads its saved copy from thi
 const SHELL = ["./", "manifest.json", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon.svg"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {
@@ -35,11 +35,12 @@ async function saved(e, req, key) {
 /* The page itself: show the saved one now. If the server has a newer one, save it and tell the open app. */
 async function page(e) {
   const key = new URL("./", self.registration.scope).href, hit = await caches.match(key);
+  const old = hit ? hit.clone().text() : null;    // read it now: once handed to the page it cannot be read again
   const net = fetch(key, { cache: "no-cache" }).then(async res => {
     if (!res.ok) return res;
-    const [text, old] = await Promise.all([res.clone().text(), hit ? hit.clone().text() : ""]);
+    const text = await res.clone().text(), before = await old;
     await keep(key, res);
-    if (hit && text !== old) (await self.clients.matchAll({ type: "window" })).forEach(c => c.postMessage("new-version"));
+    if (hit && text !== before) (await self.clients.matchAll({ type: "window" })).forEach(c => c.postMessage("new-version"));
     return res;
   });
   if (!hit) return net;

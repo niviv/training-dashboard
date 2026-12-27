@@ -56,6 +56,7 @@ jobs:
           python sync/test_readiness.py
           python sync/test_plan_perf.py
           node sync/test_workout.js
+          node sync/test_sw.js
 
       - name: Build
         env:

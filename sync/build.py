@@ -76,7 +76,7 @@ def load_store(site, password):
     """Return (box, data, streams). Reuses the stored salt so the browser can cache its key."""
     data_env = _read_json(site / "data.enc.json")
     streams_env = _read_json(site / "streams.enc.json")
-    empty_data = {"v": 1, "acts": {}, "ids": {}, "well": {}, "garmin": {}, "apple": {}, "readiness": {}}
+    empty_data = {"v": 1, "acts": {}, "ids": {}, "well": {}, "garmin": {}, "apple": {}, "apple_meta": {}, "readiness": {}}
     if not data_env:
         return crypto_box.Box(password), empty_data, {}
     salt, iters = crypto_box.salt_of(data_env)
@@ -123,6 +123,9 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
         try:
             got_g = (fetch_garmin or garmin_sync.fetch)(g_days)
             data["garmin"] = merge_well(data.get("garmin", {}), got_g["days"])
+            cutoff = (readiness.local_now(now).date() - timedelta(days=1)).isoformat()
+            data["intraday"] = {d: v for d, v in merge_well(data.get("intraday", {}), got_g.get("intraday", {})).items() if d >= cutoff}
+            print("Intraday curves: " + (", ".join(sorted({k for v in data["intraday"].values() for k in v})) or "none"))
             errs = got_g.get("errors", {})
             status["sources"]["garmin"] = {"ok": not errs or len(errs) < len(garmin_sync.ENDPOINTS)}
             if errs:
@@ -197,6 +200,8 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
     if data["readiness"]:
         last = max(data["readiness"])
         print(f"Readiness: {len(data['readiness'])} days, latest {last} ({data['readiness'][last]['band']})")
+    loads = [end for end, _ in readiness.parse_acts(data)]
+    data["load_since"] = min(loads).date().isoformat() if loads else None  # CTL/ATL are still building up after this
     data["feel_cmp"] = readiness.agreement(data["readiness"], today)
 
     # Race predictions, aerobic efficiency, heart-rate drift

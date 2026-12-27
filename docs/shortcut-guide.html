@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>הדרכת קיצור דרך Apple Health</title>
-<meta name="claude:search" content="מדריך צעד אחר צעד לבניית קיצור דרך באייפון ששולח נתוני Apple Health (צעדים, דופק מנוחה, HRV, שינה, משקל) ל-GitHub פעם ביום. כולל יצירת טוקן, כל פעולה בקיצורי הדרך עם כפתורי העתקה, אוטומציה יומית ופתרון תקלות. רשימת משימות עם התקדמות, בסגנון כרטיסי פעולה של אפליקציית Shortcuts.">
+<meta name="claude:search" content="מדריך צעד אחר צעד לבניית קיצור דרך באייפון ששולח נתוני Apple Health (צעדים, דופק מנוחה, HRV, שינה, משקל) ל-GitHub כמה פעמים ביום. כולל יצירת טוקן, כל פעולה בקיצורי הדרך עם כפתורי העתקה, אוטומציה שרצה בפתיחת אפליקציה ופתרון תקלות. רשימת משימות עם התקדמות, בסגנון כרטיסי פעולה של אפליקציית Shortcuts.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -75,7 +75,7 @@ footer{color:var(--ink2);font-size:14px}
   <div class="wrap">
     <div class="top">
       <svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><defs><radialGradient id="bg" cx="50%" cy="0%" r="110%"><stop offset="0" stop-color="#1f86dc"/><stop offset=".5" stop-color="#0a4f9f"/><stop offset="1" stop-color="#062a66"/></radialGradient></defs><rect width="512" height="512" fill="url(#bg)"/><rect x="190" y="64" width="132" height="100" rx="26" fill="#fff" fill-opacity=".32"/><rect x="190" y="348" width="132" height="100" rx="26" fill="#fff" fill-opacity=".32"/><rect x="132" y="132" width="248" height="248" rx="70" fill="#fff"/><rect x="156" y="156" width="200" height="200" rx="50" fill="#0b2554"/><g fill="none" stroke="#5ad1ff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M276 228l-26 52M268 244l28 16 14-20M268 244l-30 8-12-16M250 280l32 14-6 32M250 280l-22 28-26-4"/></g><circle cx="290" cy="203" r="17" fill="#5ad1ff"/></svg>
-      <h1>Apple Health<br>לדשבורד, פעם ביום</h1>
+      <h1>Apple Health<br>לדשבורד, כמה פעמים ביום</h1>
     </div>
     <p>קיצור דרך שקורא מ-Health את נתוני אתמול ואת השינה של הלילה, ושולח אותם ל-GitHub. שם הם מוצפנים ונכנסים לאפליקציה. כ-15 דקות, פעם אחת.</p>
     <div class="flow" aria-label="מסלול הנתונים"><span>Health</span><b>←</b><span>קיצור דרך</span><b>←</b><span>GitHub</span><b>←</b><span>האפליקציה</span></div>
@@ -119,8 +119,8 @@ footer{color:var(--ink2);font-size:14px}
 </section>
 
 <section id="auto" style="margin-top:36px">
-  <h2>אוטומציה יומית</h2>
-  <p class="lead">כדי שקיצור הדרך ירוץ לבד כל בוקר, בלי לגעת.</p>
+  <h2>אוטומציה</h2>
+  <p class="lead">Health נעול כל עוד האייפון נעול, ולכן אוטומציה לפי שעה נכשלת בשקט. אוטומציה שרצה כשפותחים אפליקציה תמיד עובדת.</p>
   <div id="s-auto"></div>
 </section>
 
@@ -194,14 +194,15 @@ const SHORT = [
 ];
 
 const AUTO = [
-  { id: 'u1', ic: 'clock', c: 'auto', t: 'Automation ← +', he: 'אוטומציה ← אוטומציה חדשה', rows: [row('טריגר', 'Time of Day (שעה ביום)'), row('שעה', '09:00 · Daily (כל יום)')] },
-  { id: 'u2', ic: 'clock', c: 'auto', t: 'Run Immediately', he: 'הפעלה מיידית', b: 'בלי אישור לפני הרצה, ובלי התראה. לבחור את הקיצור "בריאות לדשבורד".' }
+  { id: 'u1', ic: 'clock', c: 'auto', t: 'Automation ← +', he: 'אוטומציה ← אוטומציה חדשה', rows: [row('טריגר', 'App (אפליקציה)'), row('Choose', 'Garmin Connect, או אפליקציה אחרת שנפתחת כמה פעמים ביום'), row('מתי', 'Is Opened (נפתחת)')] },
+  { id: 'u2', ic: 'clock', c: 'auto', t: 'Run Immediately', he: 'הפעלה מיידית', b: 'בלי אישור לפני הרצה, ובלי התראה. לבחור את הקיצור "בריאות לדשבורד". אם נשארה אוטומציה ישנה לפי שעה, למחוק אותה.' },
+  { id: 'u3', ic: 'heart', c: 'health', t: 'מומלץ: שבוע שלם במקום יום אחד', b: 'כך כל יום נסגר עם המספר המלא, וההשוואה לשעון מדויקת. בפעולה Find Health Samples של Steps:', rows: [row('Start Date', 'is in the last · 7 · days'), row('Group by', 'Day'), row('תנאי נוסף', 'Source · is · האייפון שלך'), row('למחוק', 'Calculate Statistics שאחריה'), row('steps במילון', 'Health Samples · Value'), row('date במילון', 'Health Samples · Start Date')] }
 ];
 
 const TEST = [
   { id: 'v1', ic: 'play', c: 'web', t: 'להריץ ידנית פעם אחת', b: 'לחיצה על קיצור הדרך. בפעם הראשונה iOS שואל אם לאפשר גישה ל-Health ול-api.github.com: לאשר הכול. תשובה ריקה = הצלחה.' },
   { id: 'v2', ic: 'globe', c: 'web', t: 'ריצה ירוקה ב-GitHub', b: 'בדף הריצות של apple-health (כפתור למטה) מופיעה ריצה חדשה תוך דקה. בלוג: "Apple Health: 2 day(s), fields: ..."' },
-  { id: 'v3', ic: 'check', c: 'auto', t: 'באפליקציה, אחרי הסנכרון הבא', b: 'עד חצי שעה. לשונית עוד: "Apple Health · תקין" ו"השוואת מקורות" מול Garmin.' }
+  { id: 'v3', ic: 'check', c: 'auto', t: 'באפליקציה, תוך דקה-שתיים', b: 'במסך "היום", למטה: "שעון מול אייפון". יום שנקרא לפני 22:30 מסומן "יום חלקי" ולא מושווה.' }
 ];
 
 const FAQ = [
@@ -210,7 +211,7 @@ const FAQ = [
   ['תשובה 422', 'הגוף לא בפורמט הנכון: Request Body חייב להיות JSON, עם event_type כטקסט ו-client_payload כמילון.'],
   ['הריצה ב-GitHub אדומה: Nothing usable in the payload', 'הנתונים הגיעו, אבל בלי תאריך תקין. לבדוק שבפעולות 3 ו-4 הפורמט הוא yyyy-MM-dd בדיוק (MM גדולות).'],
   ['חלק מהשדות חסרים', 'תקין. שדה בלי נתונים (למשל משקל, או שינה בלי Apple Watch) פשוט נשמט, ושאר הנתונים נשמרים.'],
-  ['האוטומציה לא רצה', 'לוודא שנבחר "הפעלה מיידית". בלי זה, iOS שולח התראה ומחכה ללחיצה.'],
+  ['האוטומציה לא רצה', 'לוודא שנבחר "הפעלה מיידית", ושהטריגר הוא פתיחת אפליקציה ולא שעה. כשהאייפון נעול אין גישה ל-Health, והקיצור נכשל בלי להודיע.'],
   ['הטוקן פג אחרי שנה', 'ליצור טוקן חדש (חלק 1) ולהחליף אותו ב-Header של פעולה 12. שום דבר אחר לא משתנה.']
 ];
 

@@ -16,11 +16,12 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import envload  # noqa: E402
+import readiness  # noqa: E402  (local date and time)
 
 BASE = "https://personal.connectapi.garmin.com"
 TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token"
@@ -54,6 +55,18 @@ FIELDS = {
         "resp": ["respiration.avgValue"],
         "im_mod": ["intensityMinutes.moderate"],
         "im_vig": ["intensityMinutes.vigorous"],
+        "im_goal": ["intensityMinutes.goal"],
+        "step_goal": ["movement.steps.goal", "dailyStepGoal"],
+        "dist_m": ["movement.steps.distanceInMeters", "totalDistanceMeters"],
+        "floors": ["movement.floorsAscended.value", "floorsAscended"],
+        "floors_goal": ["movement.floorsAscended.goal"],
+        "hr_max": ["heartRate.maxValue", "maxHeartRate"],
+        "hr_min": ["heartRate.minValue", "minHeartRate"],
+        "st_rest_ms": ["stress.restDurationInMillis"],
+        "st_low_ms": ["stress.lowStressDurationInMillis"],
+        "st_med_ms": ["stress.mediumStressDurationInMillis"],
+        "st_high_ms": ["stress.highStressDurationInMillis"],
+        "asof": ["wellnessChronology.endTimestampLocal"],   # how far into the day the watch data goes
     },
     "sleep": {
         "sleep_s": ["sleepTimeSeconds", "totalSleepSeconds", "sleepingSeconds", "dailySleepDTO.sleepTimeSeconds"],
@@ -66,6 +79,8 @@ FIELDS = {
         "sleep_stress": ["avgSleepStress"],
         "sleep_hr": ["avgHeartRate"],
         "sleep_resp": ["averageRespirationValue"],
+        "sleep_from": ["sleepStartTimestampLocal"],
+        "sleep_to": ["sleepEndTimestampLocal"],
     },
     "hrv": {
         "hrv": ["lastNightAvg", "lastNightAverage", "hrvSummary.lastNightAvg"],
@@ -81,6 +96,9 @@ FIELDS = {
         "stress": ["values.overallStressLevel", "overallStressLevel", "averageStressLevel", "value"],
     },
 }
+TIME_FIELDS = {"asof", "sleep_from", "sleep_to"}   # kept as local "YYYY-MM-DDTHH:MM"
+INTRADAY_DAYS = 2
+HR_DAY_PATH = "/wellness-service/wellness/dailyHeartRate"
 DATE_KEYS = ["calendarDate", "date", "summaryDate", "startDate", "sleepStartDate", "statisticsStartDate", "dailySleepDTO.calendarDate"]
 
 
@@ -175,7 +193,11 @@ def shape(name, payload):
         vals = {}
         for short, cands in FIELDS[name].items():
             v = pick(rec, cands)
-            if isinstance(v, (int, float)) and not isinstance(v, bool):
+            if short in TIME_FIELDS:
+                v = local_minute(v)
+                if v:
+                    vals[short] = v
+            elif isinstance(v, (int, float)) and not isinstance(v, bool):
                 vals[short] = round(v, 1) if isinstance(v, float) else v
             elif isinstance(v, str) and short.endswith("status"):
                 vals[short] = v
@@ -184,14 +206,45 @@ def shape(name, payload):
     return out
 
 
+def local_minute(v):
+    """Garmin "...Local" timestamps: ISO text, or epoch milliseconds already shifted to local time."""
+    if isinstance(v, str) and len(v) >= 16 and v[4] == "-":
+        return v[:16].replace(" ", "T")
+    if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 1e11:
+        return datetime.fromtimestamp(v / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M")
+    return None
+
+
+def curve(rows, day, lo, hi, step):
+    """[[minute of the local day, value]] averaged over `step` minutes, from Garmin's [[epoch ms, ..., value]].
+
+    The value is the first number after the timestamp that lies in lo..hi (some lists carry a status between).
+    """
+    bins = {}
+    for r in rows or []:
+        if not isinstance(r, (list, tuple)) or len(r) < 2 or not isinstance(r[0], (int, float)) or r[0] < 1e11:
+            continue
+        v = next((x for x in r[1:] if isinstance(x, (int, float)) and not isinstance(x, bool) and lo <= x <= hi), None)
+        if v is None:
+            continue
+        t = readiness.local_now(datetime.fromtimestamp(r[0] / 1000, timezone.utc))
+        if t.date().isoformat() == day:
+            bins.setdefault((t.hour * 60 + t.minute) // step * step, []).append(v)
+    return [[m, round(sum(x) / len(x))] for m, x in sorted(bins.items())]
+
+
 def finish_day(v):
-    """Convert seconds to hours and drop sentinel values (Garmin uses -1 / -2 for 'no data')."""
+    """Convert units (s -> h, ms -> min, m -> km) and drop sentinel values (Garmin uses -1 / -2 for 'no data')."""
     out = {}
     for k, x in v.items():
         if isinstance(x, (int, float)) and x < 0:
             continue
-        if k.endswith("_s"):
+        if k.endswith("_ms"):
+            out[k[:-3]] = round(x / 60000)
+        elif k.endswith("_s"):
             out[k[:-2] + "_h"] = round(x / 3600, 2)
+        elif k == "dist_m":
+            out["km"] = round(x / 1000, 2)
         else:
             out[k] = x
     return out
@@ -206,7 +259,8 @@ def windows(start, end, size):
 
 
 def fetch(days, api_key=None, getter=None):
-    """Return {"days": {date: {...}}, "errors": {endpoint: msg}, "present": {endpoint: [field names]}}."""
+    """Return {"days": {date: {...}}, "intraday": {date: {"hr": curve, "bb": curve}}, "errors": {endpoint: msg},
+    "present": {endpoint: [field names]}}. Intraday curves cover only the last two days."""
     if getter is None:
         api_key = api_key or envload.get("GARMIN_API_KEY")
         token = get_token(api_key)
@@ -217,7 +271,9 @@ def fetch(days, api_key=None, getter=None):
             text = _http("GET", BASE + path + q, headers)
             return json.loads(text) if text.strip() else None
 
-    end = date.today()
+    end = readiness.local_today()
+    recent = [(end - timedelta(days=i)).isoformat() for i in range(INTRADAY_DAYS)]
+    intraday = {}
     start = end - timedelta(days=max(1, days) - 1)
     result, errors, present = {}, {}, {}
     for name, tpl, style, size in ENDPOINTS:
@@ -229,15 +285,32 @@ def fetch(days, api_key=None, getter=None):
                     payload = getter(tpl.format(start=s.isoformat(), end=e.isoformat()), None)
                 for rec in records(payload):  # union over all records: early days may be empty
                     present.setdefault(name, set()).update(flat_keys(rec))
+                    day = str(pick(rec, DATE_KEYS) or "")[:10]
+                    if name == "bb" and day in recent:
+                        c = curve(rec.get("bodyBatteryValuesArray"), day, 0, 100, 10)
+                        if len(c) >= 3:
+                            intraday.setdefault(day, {})["bb"] = c
                 for day, vals in shape(name, payload).items():
                     result.setdefault(day, {}).update({k: v for k, v in vals.items() if k not in result.get(day, {})})
         except GarminError as e:
             errors[name] = str(e)
         except (ValueError, TypeError) as e:
             errors[name] = f"unexpected response: {type(e).__name__}"
+    try:
+        for day in recent:
+            payload = getter(HR_DAY_PATH, {"date": day})
+            if isinstance(payload, dict):
+                present.setdefault("hr_day", set()).update(flat_keys(payload))
+                c = curve(payload.get("heartRateValues"), day, 25, 230, 10)
+                if len(c) >= 3:
+                    intraday.setdefault(day, {})["hr"] = c
+    except GarminError as e:
+        errors["hr_day"] = str(e)
+    except (ValueError, TypeError) as e:
+        errors["hr_day"] = f"unexpected response: {type(e).__name__}"
     days_out = {d: finish_day(v) for d, v in result.items()}
     present = {k: sorted(v) for k, v in present.items()}
-    return {"days": {d: v for d, v in days_out.items() if v}, "errors": errors, "present": present}
+    return {"days": {d: v for d, v in days_out.items() if v}, "intraday": intraday, "errors": errors, "present": present}
 
 
 if __name__ == "__main__":

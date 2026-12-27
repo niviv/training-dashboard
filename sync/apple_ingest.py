@@ -5,8 +5,16 @@ The shortcut POSTs to GitHub's repository_dispatch API (event type "apple_health
    "client_payload": {"v": 1,
                       "day":   {"date": "YYYY-MM-DD", "steps": .., "active_kcal": .., "rhr": .., "hrv_sdnn": .., "weight": ..},
                       "night": {"date": "YYYY-MM-DD", "sleep_h": ..}}}
-"day" is a whole day (usually yesterday); "night" is the sleep that ended on that date (usually today),
-the same convention Garmin uses. Values may arrive as numbers or as text like "12034" or "7.2 hr".
+"night" is the sleep that ended on that date (usually today), the same convention Garmin uses.
+Values may arrive as numbers or as text like "12034" or "7.2 hr".
+
+Several days at once (Find Health Samples, last 7 days, Group by Day): the same keys, one line per day:
+  "day": {"date": "Dec 21, 2026\nDec 22, 2026", "steps": "5321\n8790"}
+Each metric may bring its own dates as "<metric>_dates" when the days differ.
+Several lines with a single date are raw samples of that one day, and are summed.
+
+For every day we also keep when it was read (data["apple_meta"][day], local time), because a reading
+taken at 10:30 is only part of a day and must not be compared with Garmin's full day.
 
 Every value is checked against a plausible range; anything else is dropped. Prints only which
 fields were stored, never values (public logs). Env: DASHBOARD_PASSWORD, GITHUB_EVENT_PATH.
@@ -30,6 +38,8 @@ RANGES = {
     "hrv_sdnn": (5, 300, 0),
     "weight": (30, 250, 1),
     "sleep_h": (0, 16, 2),
+    "km": (0.01, 200, 2),
+    "flights": (1, 500, 0),
 }
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 NUM_RE = re.compile(r"-?\d+(?:\.\d+)?")
@@ -73,8 +83,11 @@ ALIASES = {
     "hrvsdnn": "hrv_sdnn", "hrv": "hrv_sdnn", "heartratevariability": "hrv_sdnn",
     "weight": "weight", "bodymass": "weight", "משקל": "weight",
     "sleeph": "sleep_h", "sleep": "sleep_h", "sleephours": "sleep_h", "sleepanalysis": "sleep_h", "שינה": "sleep_h",
+    "km": "km", "distance": "km", "distancekm": "km", "walkingrunningdistance": "km", "מרחק": "km",
+    "flights": "flights", "flightsclimbed": "flights", "floors": "flights", "stairs": "flights", "קומות": "flights",
 }
-SUM_FIELDS = {"steps", "active_kcal", "sleep_h"}
+SUM_FIELDS = {"steps", "active_kcal", "sleep_h", "km", "flights"}
+MIN_GAP_MIN = 15       # automations may fire often; closer readings with a tiny change are not stored
 
 
 def local_today():
@@ -121,9 +134,19 @@ def as_dict(v):
     return None
 
 
+def lines_of(v):
+    """Shortcuts turns a list of samples into text with one line per sample; give back the list."""
+    if isinstance(v, list):
+        return v
+    if isinstance(v, str) and "\n" in v.strip():
+        return [x for x in (t.strip() for t in v.strip().splitlines()) if x]
+    return None
+
+
 def value_of(field, v):
     """A number from a number, text, or a list of them (sum for totals, average otherwise)."""
     conv = sleep_hours if field == "sleep_h" else to_number
+    v = lines_of(v) or v
     if isinstance(v, list):
         xs = [x for x in (to_number(i) for i in v) if x is not None]
         if not xs:
@@ -133,35 +156,52 @@ def value_of(field, v):
     return conv(v)
 
 
+def in_window(day):
+    today = local_today()
+    return today - timedelta(days=60) <= day <= today + timedelta(days=1)
+
+
+def checked(field, x):
+    """The rounded value if it is plausible, else None."""
+    lo, hi, nd = RANGES[field]
+    if x is None or not (lo <= x <= hi) or (field == "sleep_h" and x == 0):
+        return None
+    return round(x, nd) if nd else int(round(x))
+
+
 def clean_block(block, allowed, default_day):
-    """Return (YYYY-MM-DD, {field: value}). A missing or unreadable date falls back to default_day."""
+    """Return {YYYY-MM-DD: {field: value}}. A missing or unreadable date falls back to default_day."""
     out = {}
     block = as_dict(block)
     if block is None:
-        return None, out
-    day = None
-    for k, v in block.items():
-        if str(k).strip().lower() == "date":
-            day = parse_date(v)
-    day = day or default_day
-    today = local_today()
-    if not (today - timedelta(days=60) <= day <= today + timedelta(days=1)):
-        return None, out
-    for k, v in block.items():
-        field = ALIASES.get(re.sub(r"[\s_\-]", "", str(k).lower()))
-        if field not in allowed or field in out:
+        return out
+    norm = {re.sub(r"[\s_\-]", "", str(k).lower()): v for k, v in block.items()}
+    shared = norm.get("date", norm.get("dates"))
+    for k, v in norm.items():
+        field = ALIASES.get(k)
+        if field not in allowed:
             continue
-        x = value_of(field, v)
-        lo, hi, nd = RANGES[field]
-        if x is None or not (lo <= x <= hi):
-            continue
-        if field == "sleep_h" and x == 0:
-            continue
-        out[field] = round(x, nd) if nd else int(round(x))
-    return day.isoformat(), out
+        dates = norm.get(k + "dates", norm.get(k + "date", shared))
+        dlines, vlines = lines_of(dates), lines_of(v)
+        if dlines and len(dlines) > 1:                  # one value per day
+            if not vlines or len(vlines) != len(dlines):
+                continue                                # cannot tell which value belongs to which day
+            per_day = {}
+            for dt, val in zip(dlines, vlines):
+                d = parse_date(dt)
+                if d:
+                    per_day.setdefault(d, []).append(val)
+            pairs = [(d, value_of(field, vals)) for d, vals in per_day.items()]
+        else:
+            pairs = [(parse_date(dlines[0] if dlines else dates) or default_day, value_of(field, v))]
+        for day, x in pairs:
+            x = checked(field, x) if in_window(day) else None
+            if x is not None:
+                out.setdefault(day.isoformat(), {}).setdefault(field, x)
+    return out
 
 
-DAY_FIELDS = ["steps", "active_kcal", "rhr", "hrv_sdnn", "weight"]
+DAY_FIELDS = ["steps", "active_kcal", "rhr", "hrv_sdnn", "weight", "km", "flights"]
 
 
 def parse_payload(payload):
@@ -188,8 +228,7 @@ def parse_payload(payload):
         blocks.append((flat, DAY_FIELDS, yday))
         blocks.append((flat, ["sleep_h"], today))
     for block, allowed, default in blocks:
-        d, vals = clean_block(block, allowed, default)
-        if d and vals:
+        for d, vals in clean_block(block, allowed, default).items():
             days.setdefault(d, {}).update({k: v for k, v in vals.items() if k not in days.get(d, {})})
     return days
 
@@ -200,26 +239,59 @@ def shape(v, depth=0):
         parts = []
         for k, x in v.items():
             label = str(k)[:24]
-            if label.strip().lower() == "date":
-                parts.append(f"{label}:{type(x).__name__}({'readable' if parse_date(x) else 'unreadable'} date)")
+            if "date" in label.strip().lower():
+                ls = lines_of(x)
+                ok = parse_date(ls[0] if ls else x)
+                parts.append(f"{label}:{type(x).__name__}({'readable' if ok else 'unreadable'} date{f', {len(ls)} lines' if ls else ''})")
             else:
                 parts.append(f"{label}:{shape(x, depth + 1)}")
         return "{" + ", ".join(parts) + "}"
     if isinstance(v, list):
         return f"list[{len(v)}]"
     if isinstance(v, str):
-        kind = "number-text" if to_number(v) is not None else "text"
-        return f"{kind}"
+        ls = lines_of(v)
+        if not v.strip():
+            return "empty-text"
+        kind = "number-text" if to_number(ls[0] if ls else v) is not None else "text"
+        return f"{kind}({len(ls)} lines)" if ls else kind
     return type(v).__name__
 
 
-def store(days, site=build.SITE, password=None):
+def local_now():
+    import readiness
+    return readiness.local_now().replace(second=0, microsecond=0)
+
+
+def merge_reading(stored, meta, days, now):
+    """Merge one reading (the latest reading wins). Returns (apple, meta, worth_saving).
+
+    meta[day] = local time of the last reading that counted for that day. The first reading made on a later
+    date closes the day: its total is final.
+    """
+    apple, meta = {d: dict(v) for d, v in stored.items()}, dict(meta)
+    stamp, worth = now.isoformat(timespec="minutes"), False
+    for d, vals in days.items():
+        old, prev = apple.get(d, {}), meta.get(d)
+        still_open = not prev or prev[:10] <= d
+        closing = still_open and d < stamp[:10]
+        moved = any(old.get(k) is None or abs(v - old[k]) > max(1, 0.02 * old[k]) for k, v in vals.items())
+        waited = still_open and (not prev or (now - datetime.fromisoformat(prev)).total_seconds() >= MIN_GAP_MIN * 60)
+        if not (closing or moved or waited):
+            continue
+        worth = True
+        apple[d] = {**old, **vals}
+        if still_open:
+            meta[d] = stamp
+    return apple, meta, worth
+
+
+def store(days, site=build.SITE, password=None, now=None):
     password = password or envload.get("DASHBOARD_PASSWORD")
     box, data, _ = build.load_store(site, password)
-    before = json.dumps(data.get("apple", {}), sort_keys=True)
-    data["apple"] = build.merge_well(data.get("apple", {}), days)
-    if json.dumps(data["apple"], sort_keys=True) == before:
+    apple, meta, worth = merge_reading(data.get("apple", {}), data.get("apple_meta", {}), days, now or local_now())
+    if not worth:
         return False
+    data["apple"], data["apple_meta"] = apple, meta
     build._write_json(site / "data.enc.json", box.encrypt(data))
     return True
 

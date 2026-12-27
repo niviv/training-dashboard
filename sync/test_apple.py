@@ -4,7 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -62,6 +62,41 @@ class Parse(unittest.TestCase):
         self.assertNotIn("secret", sh)
         self.assertIn("readable date", sh)
 
+    def test_samples_of_one_day_are_summed(self):
+        y = (ai.local_today() - timedelta(days=1)).isoformat()
+        raw = {"day": {"date": y, "steps": "317\n1,204\n88\n", "active_kcal": ""}}
+        self.assertEqual(ai.parse_payload(raw), {y: {"steps": 1609}})      # not just the first sample
+        sh = ai.shape(raw)
+        self.assertIn("number-text(3 lines)", sh)
+        self.assertIn("empty-text", sh)
+        self.assertNotIn("317", sh)
+
+    def test_several_days(self):
+        t = ai.local_today()
+        d = [t - timedelta(days=i) for i in (2, 1, 0)]
+        dates = "\n".join(x.strftime("%b %d, %Y at 00:00") for x in d)
+        got = ai.parse_payload({"v": 2, "day": {
+            "date": dates, "steps": "5321\n8,790\n1023",
+            "km": "3.9 km\n6.4 km", "km_dates": "\n".join(x.isoformat() for x in d[:2]),
+            "flights": "4\n5"}})                                          # 2 values for 3 dates: ambiguous, dropped
+        self.assertEqual(got, {d[0].isoformat(): {"steps": 5321, "km": 3.9}, d[1].isoformat(): {"steps": 8790, "km": 6.4},
+                               d[2].isoformat(): {"steps": 1023}})
+
+    def test_reading_time_and_throttle(self):
+        at = lambda s: datetime.fromisoformat(s)
+        apple, meta, ok = ai.merge_reading({}, {}, {"2026-12-20": {"steps": 317}}, at("2026-12-20T10:32"))
+        self.assertTrue(ok)
+        self.assertEqual(meta, {"2026-12-20": "2026-12-20T10:32"})
+        _, _, ok = ai.merge_reading(apple, meta, {"2026-12-20": {"steps": 320}}, at("2026-12-20T10:40"))
+        self.assertFalse(ok)                                               # too soon, nothing really changed
+        apple, meta, ok = ai.merge_reading(apple, meta, {"2026-12-20": {"steps": 317}}, at("2026-12-20T18:00"))
+        self.assertTrue(ok)                                                # same count, but now known until 18:00
+        apple, meta, ok = ai.merge_reading(apple, meta, {"2026-12-20": {"steps": 2400}, "2026-12-21": {"steps": 50}}, at("2026-12-21T08:00"))
+        self.assertEqual((apple["2026-12-20"]["steps"], meta["2026-12-20"]), (2400, "2026-12-21T08:00"))   # closed
+        _, meta2, ok = ai.merge_reading(apple, meta, {"2026-12-20": {"steps": 2400}}, at("2026-12-22T08:00"))
+        self.assertFalse(ok)
+        self.assertEqual(meta2["2026-12-20"], "2026-12-21T08:00")
+
     def test_store_encrypted_and_merged(self):
         os.environ["DASHBOARD_PASSWORD"] = PW
         site = Path(tempfile.mkdtemp())
@@ -74,6 +109,7 @@ class Parse(unittest.TestCase):
         env = json.loads(raw)
         data = crypto_box.Box(PW, *crypto_box.salt_of(env)).decrypt(env)
         self.assertEqual(data["apple"][YDAY], {"steps": 9000, "rhr": 50})
+        self.assertGreater(data["apple_meta"][YDAY][:10], YDAY)          # read after the day ended: complete
         self.assertEqual(data["well"]["2026-12-01"]["ctl"], 1)          # other data untouched
         st = build.run(10, site=site, fetch=no_acts, fetch_streams=lambda i: {})
         self.assertTrue(st["sources"]["apple"]["ok"])                    # sync keeps apple data and reports it

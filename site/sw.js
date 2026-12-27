@@ -1,7 +1,8 @@
-/* Service worker: offline copy of the app + Web Push.
-   Network first for everything (data must be fresh), cache as the offline fallback. */
+/* Service worker: opens the app instantly, keeps an offline copy, receives Web Push.
+   App files: the saved copy first, then a check for a newer one in the background.
+   Data files: network first (they must be fresh), the saved copy only when offline. */
 const CACHE = "app-v1"; // keep the name: the page reads its saved copy from this cache
-const SHELL = ["./", "index.html", "manifest.json", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon.svg"];
+const SHELL = ["./", "manifest.json", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon.svg"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -14,16 +15,36 @@ self.addEventListener("activate", e => {
 });
 
 self.addEventListener("fetch", e => {
-  const req = e.request;
-  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
-  const key = new URL(req.url); key.search = "";  // data files are fetched with ?t=..., cache them under one key
-  e.respondWith(
-    fetch(req).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key.href, copy)); }
-      return res;
-    }).catch(() => caches.match(key.href).then(r => r || caches.match("index.html")))
-  );
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== location.origin) return;
+  if (req.mode === "navigate") return e.respondWith(page(e));
+  url.search = "";                                // data files are fetched with ?t=..., cache them under one key
+  e.respondWith(url.pathname.endsWith(".enc.json") || url.pathname.endsWith("status.json") ? fresh(req, url.href) : saved(e, req, url.href));
 });
+
+const keep = (key, res) => { const copy = res.clone(); return caches.open(CACHE).then(c => c.put(key, copy)); };
+async function fresh(req, key) {
+  try { const res = await fetch(req); if (res.ok) await keep(key, res); return res; }
+  catch { return (await caches.match(key)) || Response.error(); }
+}
+async function saved(e, req, key) {
+  const hit = await caches.match(key), net = fetch(req).then(async res => { if (res.ok) await keep(key, res); return res; });
+  if (!hit) return net;
+  e.waitUntil(net.catch(() => {})); return hit;
+}
+/* The page itself: show the saved one now. If the server has a newer one, save it and tell the open app. */
+async function page(e) {
+  const key = new URL("./", self.registration.scope).href, hit = await caches.match(key);
+  const net = fetch(key, { cache: "no-cache" }).then(async res => {
+    if (!res.ok) return res;
+    const [text, old] = await Promise.all([res.clone().text(), hit ? hit.clone().text() : ""]);
+    await keep(key, res);
+    if (hit && text !== old) (await self.clients.matchAll({ type: "window" })).forEach(c => c.postMessage("new-version"));
+    return res;
+  });
+  if (!hit) return net;
+  e.waitUntil(net.catch(() => {})); return hit;
+}
 
 self.addEventListener("push", e => {
   let d = {};

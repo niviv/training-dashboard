@@ -55,6 +55,7 @@ jobs:
           python sync/test_apple.py
           python sync/test_readiness.py
           python sync/test_plan_perf.py
+          node sync/test_workout.js
 
       - name: Build
         env:
@@ -87,24 +88,30 @@ jobs:
         if: always()
         run: cat site/status.json || true
 
-      - name: Commit encrypted data
+      - name: Commit encrypted data (if Apple Health was saved meanwhile, rebuild on top of it)
         if: always()
+        env:
+          INTERVALS_API_KEY: ${{ secrets.INTERVALS_API_KEY }}
+          INTERVALS_ATHLETE_ID: ${{ secrets.INTERVALS_ATHLETE_ID }}
+          GARMIN_API_KEY: ${{ secrets.GARMIN_API_KEY }}
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+          AUTO_WORKOUT: ${{ vars.AUTO_WORKOUT }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add site/data.enc.json site/streams.enc.json
-          git add state/ 2>/dev/null || true
-          if git diff --cached --quiet; then
-            echo "No data change"
-          else
-            git commit -m "sync: update encrypted data"
-            if ! git pull --rebase; then
-              git rebase --abort
-              echo "Data changed meanwhile (e.g. Apple Health); the next run merges both"
-              exit 0
-            fi
-            git push
-          fi
+          for attempt in 1 2 3; do
+            git add site/data.enc.json site/streams.enc.json
+            git add state/ 2>/dev/null || true
+            if git diff --cached --quiet; then echo "No data change"; exit 0; fi
+            git commit -q -m "sync: update encrypted data"
+            if git push -q; then echo "Pushed"; exit 0; fi
+            echo "Data changed meanwhile (Apple Health): rebuilding on top of it"
+            rm -rf /tmp/state && cp -r state /tmp/state      # which notifications were already sent
+            git fetch -q origin main && git reset -q --hard origin/main
+            rm -rf state && cp -r /tmp/state state
+            python sync/build.py || true
+          done
+          echo "Could not push; the next run merges everything"
 
       - uses: actions/configure-pages@v5
         if: always()

@@ -10,6 +10,7 @@ Each factor is scored 0-100 from our own data (Garmin first, Intervals as backup
 data is left out and the weights of the rest are renormalised; fewer than two factors -> no score.
 The day's score is computed as of 07:00 local time, so it only changes when its inputs change.
 """
+import math
 from datetime import datetime, timedelta, timezone
 from statistics import mean, pstdev
 
@@ -22,6 +23,7 @@ CHECKIN = ("sore", "fat", "mood", "motiv", "stress")
 BANDS = [(95, "prime"), (75, "high"), (50, "moderate"), (25, "low"), (0, "poor")]
 DEFAULT_SLEEP_NEED_H = 7.5
 MORNING_HOUR = 7
+MIN_LOAD_DAYS = 14
 
 
 def local_now(now_utc=None):
@@ -80,6 +82,25 @@ def parse_acts(data):
     return out
 
 
+def true_load(ctl, atl, days):
+    """CTL and ATL start from zero, so in the first weeks of data they are far too low (CTL most of all),
+    and their ratio looks like a dangerous jump in load. Undo that start-up bias: after `days` days an
+    average that started from zero has only reached (1 - e^(-days/period)) of its real level. With less
+    than two weeks of workouts the corrected value would be a guess, so it is left alone."""
+    if days is None or days < MIN_LOAD_DAYS or ctl is None or atl is None:
+        return ctl, atl
+    k = lambda period: 1 - math.exp(-days / period)
+    return ctl / k(42), atl / k(7)
+
+
+def load_history_days(acts, day):
+    """Days since the first workout that has a load (acts from parse_acts), or None if none before `day`."""
+    first = min((end for end, _ in acts), default=None)
+    if first is None or first.date() > day.date():
+        return None
+    return (day.date() - first.date()).days + 1
+
+
 def ratio_score(ratio):
     """Sleep amount vs need: 100% or more -> 100, 80% -> 60, 60% -> 20."""
     return clamp(100 - (1 - ratio) * 200) if ratio < 1 else 100.0
@@ -119,7 +140,8 @@ def compute(data, d, acts=None):
 
     # 2. recovery time still open from recent workouts
     acts = parse_acts(data) if acts is None else acts
-    ctl = v["ctl"]
+    hist = load_history_days(acts, day)
+    ctl, atl = true_load(v["ctl"], v["atl"], hist)
     remaining = 0.0
     for end, load in acts:
         if timedelta(0) <= at - end <= timedelta(days=4):
@@ -141,10 +163,12 @@ def compute(data, d, acts=None):
             if st:
                 f["hrv"] = {"v": float(st), "hrv": v["hrv"], "status": v["hrv_status"]}
 
-    # 4. acute load vs chronic (ATL / CTL); meaningless while fitness is near zero
-    if ctl and ctl >= 5 and v["atl"] is not None:
-        r = v["atl"] / ctl
+    # 4. acute load vs chronic (ATL / CTL); needs two weeks of workouts to mean anything
+    if ctl and ctl >= 5 and atl is not None and (hist is None or hist >= MIN_LOAD_DAYS):
+        r = atl / ctl
         f["load"] = {"v": acwr_score(r), "acwr": round(r, 2)}
+        if hist is not None and hist < 42:
+            f["load"]["hist"] = hist
 
     # 5. sleep over the last three nights
     hs = [day_view(data, (day - timedelta(days=i)).strftime("%Y-%m-%d"))["sleep_h"] for i in range(3)]

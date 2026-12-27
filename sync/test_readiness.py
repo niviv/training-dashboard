@@ -55,6 +55,22 @@ class Readiness(unittest.TestCase):
         self.assertEqual(r["factors"]["load"]["acwr"], 1.75)
         self.assertLess(r["factors"]["load"]["v"], 40)
 
+    def test_new_watch_is_not_a_load_spike(self):
+        """Steady training for 18 days: raw ATL/CTL is ~2.5 only because CTL has not caught up yet."""
+        import math
+        n, load = 18, 40
+        data = base(atl=load * (1 - math.exp(-n / 7)), ctl=load * (1 - math.exp(-n / 42)))
+        self.assertGreater(data["well"][ds(0)]["atl"] / data["well"][ds(0)]["ctl"], 2)
+        data["acts"] = {f"k{i}": run_row(ds(i), "07:00", 40, load) for i in range(1, n)}
+        f = R.compute(data, ds(0))["factors"]["load"]
+        self.assertAlmostEqual(f["acwr"], 1.0, delta=0.02)
+        self.assertEqual((f["v"], f["hist"]), (100, 18))
+
+    def test_first_two_weeks_have_no_load_factor(self):
+        data = base(atl=20, ctl=9)
+        data["acts"] = {"k": run_row(ds(6), "07:00", 40, 40)}
+        self.assertNotIn("load", R.compute(data, ds(0))["factors"])
+
     def test_new_athlete_has_no_load_factor(self):
         r = R.compute(base(atl=8, ctl=3), ds(0))
         self.assertNotIn("load", r["factors"])

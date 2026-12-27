@@ -313,7 +313,9 @@ def post_workout(day, w, api_key=None, athlete=None):
 
 
 def fetch_athlete(api_key=None, athlete=None):
-    """Heart-rate settings for running: {"max_hr", "lthr", "rhr"} (any may be missing)."""
+    """Running settings: {"max_hr", "lthr", "rhr", "tpace", "watch_upload"} (any may be missing).
+    tpace = threshold pace in seconds per km; while it is not set, Intervals drops pace targets on the way
+    to the watch. watch_upload = is "Upload planned workouts" to Garmin switched on in Intervals."""
     api_key = api_key or envload.get("INTERVALS_API_KEY")
     athlete = athlete or envload.get("INTERVALS_ATHLETE_ID")
     a = api_get(f"/athlete/{athlete}", None, api_key) or {}
@@ -323,8 +325,12 @@ def fetch_athlete(api_key=None, athlete=None):
             for src, dst in (("max_hr", "max_hr"), ("lthr", "lthr")):
                 if s.get(src):
                     out[dst] = int(s[src])
+            if s.get("threshold_pace"):
+                out["tpace"] = round(1000 / float(s["threshold_pace"]))
     if a.get("icu_resting_hr"):
         out["rhr"] = int(a["icu_resting_hr"])
+    if isinstance(a.get("icu_garmin_upload_workouts"), bool):
+        out["watch_upload"] = a["icu_garmin_upload_workouts"]
     return out
 
 

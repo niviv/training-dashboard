@@ -89,7 +89,7 @@ def form_text(tsb):
 BAND_HE = {"prime": "שיא", "high": "גבוה", "moderate": "בינוני", "low": "נמוך", "poor": "חלש"}
 
 
-def morning_message(well, today, ready=None, view=None, plan=None):
+def morning_message(well, today, ready=None, view=None, plan=None, load_since=None):
     w = dict(well.get(today, {}))
     if view:  # Garmin values win over Intervals wellness
         for src, dst in (("sleep_h", "sleep"), ("hrv", "hrv")):
@@ -112,12 +112,13 @@ def morning_message(well, today, ready=None, view=None, plan=None):
             if well[d].get("ctl") is not None and well[d].get("atl") is not None:
                 ctl, atl = well[d]["ctl"], well[d]["atl"]
                 break
-    if ctl is not None and atl is not None:
+    building = load_since and (datetime.fromisoformat(today) - datetime.fromisoformat(load_since)).days < 42
+    if ctl is not None and atl is not None and not building:  # before 6 weeks of data TSB is misleading
         tsb = round(ctl - atl)
         parts.append(f"כושר יומי {tsb:+d}, {form_text(tsb)}")
     if plan and plan.get("he"):
         parts.append(f"הצעה להיום: {plan['he']}")
-    return {"title": "בוקר טוב ☀️", "body": " · ".join(parts), "url": f"{SITE_URL}#/home", "tag": "morning"}
+    return {"title": "בוקר טוב ☀️", "body": " · ".join(parts), "url": f"{SITE_URL}#/ready", "tag": "morning"}
 
 
 def week_totals(acts, start, end):
@@ -159,7 +160,7 @@ def alerts(data, state, today, status):
     r = ready.get(today) or {}
     load = (r.get("factors") or {}).get("load") or {}
     if load.get("acwr", 0) >= 1.5 and state.get("alert_load") != today:
-        out.append(("alert_load", {"title": "עומס חריג", "body": f"העומס של השבוע גבוה פי {load['acwr']} מהממוצע שלך. סיכון לפציעה עולה: כדאי יום קל או מנוחה.", "url": f"{SITE_URL}#/home", "tag": "alert-load"}))
+        out.append(("alert_load", {"title": "עומס חריג", "body": f"העומס של השבוע גבוה פי {load['acwr']} מהממוצע שלך. סיכון לפציעה עולה: כדאי יום קל או מנוחה.", "url": f"{SITE_URL}#/ready", "tag": "alert-load"}))
     days3 = [(datetime.fromisoformat(today) - timedelta(days=i)).date().isoformat() for i in range(3)]
     hrv3 = [((ready.get(d) or {}).get("factors") or {}).get("hrv", {}).get("v") for d in days3]
     last_hrv_alert = state.get("alert_hrv", "")
@@ -202,7 +203,7 @@ def decide(data, state, now_utc, status=None):
 
     if has_sleep_today and state["morning"] != today and now.hour in MORNING_HOURS:
         msgs.append(("morning", morning_message(well, today, (data.get("readiness") or {}).get(today), view,
-                                                    (data.get("plan") or {}).get(today))))
+                                                    (data.get("plan") or {}).get(today), load_since=data.get("load_since"))))
         state["morning"] = today
 
     if now.weekday() == 6 and now.hour in MORNING_HOURS and state.get("weekly") != today:  # Sunday

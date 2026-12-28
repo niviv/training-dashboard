@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).parent))
 import build  # noqa: E402
@@ -15,7 +16,20 @@ import readiness  # noqa: E402
 
 TODAY = readiness.local_today().isoformat()
 YDAY = (readiness.local_today() - timedelta(days=1)).isoformat()
-NOON = int(datetime.now(timezone.utc).replace(hour=9, minute=0, second=0, microsecond=0).timestamp() * 1000)
+# 11:00 on the local day (the UTC date is still yesterday's between local midnight and 02:00)
+NOON = int(datetime.fromisoformat(TODAY + "T11:00").replace(tzinfo=ZoneInfo("Asia/Jerusalem")).timestamp() * 1000)
+
+
+def gmt(minute, day=TODAY):
+    """Local wall-clock minute of `day` as the GMT text Garmin sends."""
+    t = datetime.fromisoformat(day).replace(tzinfo=ZoneInfo("Asia/Jerusalem")) + timedelta(minutes=minute)
+    return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.0")
+
+
+# 23:30 -> 07:00: deep 90 min, REM 105 min, awake 5, the rest light (as in the summary below)
+NIGHT = {"dailySleepDTO": {"calendarDate": TODAY}, "sleepLevels": [
+    {"startGMT": gmt(a), "endGMT": gmt(b), "activityLevel": lv} for a, b, lv in
+    [(-30, 20, 1.0), (20, 110, 0.0), (110, 200, 1.0), (200, 260, 2.0), (260, 265, 3.0), (265, 375, 1.0), (375, 420, 2.0)]]}
 
 
 def fake_getter(path, params):
@@ -29,7 +43,10 @@ def fake_getter(path, params):
     if "dailySleepSummariesByDate" in path:
         return {"sleepSummaries": [{"calendarDate": TODAY, "sleepTimeSeconds": 26640, "deepSleepSeconds": 5400,
                                     "remSleepSeconds": 6300, "lightSleepSeconds": 14940, "awakeSleepSeconds": -1,
-                                    "sleepScores": {"overall": {"value": 84}}}]}
+                                    "awakeCount": 2, "sleepScores": {"overall": {"value": 84, "qualifierKey": "GOOD"},
+                                                    "deepPercentage": {"value": 20, "optimalStart": 16.0, "optimalEnd": 33.0, "qualifierKey": "EXCELLENT"}}}]}
+    if path == g.SLEEP_DAY_PATH:
+        return NIGHT if params["date"] == TODAY else None
     if "/hrv-service/" in path:
         return {"hrvSummaries": [{"calendarDate": TODAY, "lastNightAvg": 63, "weeklyAvg": 59, "status": "BALANCED"},
                                  {"calendarDate": YDAY, "lastNightAvg": 57, "weeklyAvg": 58, "status": "BALANCED"}]}
@@ -71,9 +88,34 @@ class Shape(unittest.TestCase):
     def test_intraday_curves(self):
         c = g.fetch(3, getter=fake_getter)["intraday"]
         self.assertEqual([v for _, v in c[TODAY]["bb"]], [70, 68, 65])
-        self.assertEqual([v for _, v in c[TODAY]["hr"]], [62, 67, 72])     # 10-minute averages, gaps skipped
-        self.assertEqual([b[0] - a[0] for a, b in zip(c[TODAY]["hr"], c[TODAY]["hr"][1:])], [10, 10])
+        hr = c[TODAY]["hr"]
+        self.assertEqual([v for _, v in hr], [60 + i for i in range(15) if i != 3])     # every reading, the gap skipped
+        self.assertEqual({b[0] - a[0] for a, b in zip(hr, hr[1:])}, {2, 4})
+        self.assertEqual([v for _, v in g.thin(hr, 10)], [62, 67, 72])
         self.assertNotIn(YDAY, c)
+
+    def test_night_stages(self):
+        r = g.fetch(3, getter=fake_getter)
+        self.assertEqual(r["errors"], {})
+        sl = r["intraday"][TODAY]["sl"]
+        self.assertEqual(sl[0], [-30, 20, "l"])
+        self.assertEqual([s for _, _, s in sl], list("ldlralr"))
+        self.assertEqual(sl[-1][1], 420)
+        t = r["days"][TODAY]
+        self.assertEqual((t["awake_n"], t["deep_lo"], t["deep_hi"], t["sq_deep"]), (2, 16.0, 33.0, "EXCELLENT"))
+
+    def test_night_that_contradicts_the_summary_is_dropped(self):
+        self.assertEqual(g.night(NIGHT, TODAY, {"deep_s": 3 * 3600}), [])
+        self.assertEqual(g.night({"sleepLevels": [{"activityLevel": 9}, "x"]}, TODAY), [])
+        self.assertEqual(g.night(None, TODAY), [])
+
+    def test_old_curves_are_thinned_then_dropped(self):
+        today = date(2026, 12, 20)
+        rows = [[m, 60] for m in range(0, 60, 2)]
+        kept = build.keep_curves({d: {"hr": rows, "bb": [[0, 50]]} for d in ("2026-12-20", "2026-12-19", "2026-12-18", "2026-12-14", "2026-12-13")}, today)
+        self.assertEqual(sorted(kept), ["2026-12-14", "2026-12-18", "2026-12-19", "2026-12-20"])
+        self.assertEqual([len(kept[d]["hr"]) for d in ("2026-12-20", "2026-12-19", "2026-12-18")], [30, 30, 6])
+        self.assertEqual(kept["2026-12-18"]["bb"], [[0, 50]])
 
     def test_local_times(self):
         self.assertEqual(g.local_minute("2026-12-19 23:40:00.0"), "2026-12-19T23:40")

@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <!-- Only this site and Intervals.icu can be contacted, so nothing on the page can send your key or data elsewhere. -->
@@ -40,7 +40,8 @@
   --z1: #c9d1db; --z2: #93a0b0; --z3: #f0a062; --z4: #ea6c2c; --z5: #cf3a10;
   --good: #1a8f4c; --warn: #b06a00; --bad: #cc3b3b;
 }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: pan-x pan-y; } /* scrolling only: no pinch or double-tap zoom */
+html { -webkit-text-size-adjust: 100%; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); overscroll-behavior-y: none; }
 body { font: 15px/1.45 Heb, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -112,6 +113,7 @@ nav.tabbar .plus svg { color: inherit !important; width: 26px; height: 26px; str
 .mhead .v { font-size: 34px; font-weight: 850; line-height: 1.1; letter-spacing: -.8px; margin-top: 4px; } .mhead .v small { font-size: 14px; font-weight: 600; color: var(--ink2); letter-spacing: 0; margin-inline-start: 4px; }
 .mhead .side { text-align: left; font-size: 12px; color: var(--ink2); line-height: 1.6; } .mhead .side b { color: var(--ink); font-size: 14px; }
 .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.halves > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .half { background: var(--card); border-radius: var(--r); padding: 15px; min-width: 0; display: flex; flex-direction: column; }
 .half .k { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; } .half .k svg { width: 19px; height: 19px; }
 .half .v { font-size: 30px; font-weight: 850; letter-spacing: -.8px; line-height: 1.1; margin-top: 8px; } .half .v small { font-size: 13px; font-weight: 600; color: var(--ink2); letter-spacing: 0; margin-inline-start: 3px; }
@@ -161,11 +163,22 @@ nav.tabbar .plus svg { color: inherit !important; width: 26px; height: 26px; str
 /* ---------- charts ---------- */
 .ch-h { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; } .ch-h h3 { font-size: 15px; font-weight: 750; } .ch-h .note { font-size: 12.5px; color: var(--ink2); margin-top: 2px; line-height: 1.45; }
 .ch-v { text-align: left; flex: none; } .ch-v b { display: block; font-size: 26px; font-weight: 850; line-height: 1.05; letter-spacing: -.5px; } .ch-v span { font-size: 12px; color: var(--ink2); }
-.chart { position: relative; margin-top: 10px; touch-action: pan-y; user-select: none; -webkit-user-select: none; } .chart svg { display: block; width: 100%; overflow: visible; direction: ltr; }
+.chart { position: relative; margin-top: 10px; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .chart * { touch-action: pan-y; } .chart[data-go], .ch-h[data-go] { cursor: pointer; }
+.tip { position: absolute; top: -8px; left: 0; z-index: 5; transform: translateY(-100%); display: flex; flex-direction: column; align-items: center; padding: 6px 11px 7px; border-radius: 13px; background: var(--ink); color: var(--bg); white-space: nowrap; pointer-events: none; box-shadow: 0 6px 22px rgb(0 0 0 / .35); }
+.tip b { font-size: 19px; font-weight: 850; line-height: 1.15; letter-spacing: -.3px; } .tip span { font-size: 12px; font-weight: 600; opacity: .75; direction: rtl; unicode-bidi: isolate; } .chart svg { display: block; width: 100%; overflow: visible; direction: ltr; }
 .chart text { font: 11px var(--numf); fill: var(--ink3); }
 .draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .8s ease-out forwards; } @keyframes draw { to { stroke-dashoffset: 0; } }
 .growb { transform-box: fill-box; transform-origin: bottom; animation: growb .5s cubic-bezier(.2,.8,.2,1) both; } @keyframes growb { from { transform: scaleY(0); } }
 details.tbl { margin-top: 4px; font-size: 12px; color: var(--ink3); } details.tbl summary { cursor: pointer; padding: 4px 0; } details.tbl table { width: 100%; border-collapse: collapse; } details.tbl td, details.tbl th { padding: 6px 2px; border-bottom: 1px solid var(--line); text-align: right; font-weight: 500; }
+
+/* ranges, moving through time, sleep */
+.pager { direction: ltr; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; } .pager > div { text-align: center; direction: rtl; font-weight: 750; font-size: 15px; } .pager > div span { display: block; font-size: 12.5px; font-weight: 500; color: var(--ink2); }
+.pager .round { background: var(--raise); border: 0; color: var(--ink); } .pager .round:disabled { opacity: .3; } .pager.out .round { background: var(--card); } .pager.out { margin: 0 0 12px; }
+.chips.win { margin: 12px 0 0; padding: 0; gap: 6px; } .chips.win .chip { flex: 1; text-align: center; padding: 9px 4px; background: var(--raise); white-space: nowrap; font-size: 13px; } .chips.win .chip.on { background: var(--ink); }
+.stg { padding: 13px 0; border-bottom: 1px solid var(--line); } .stg:last-child { border-bottom: 0; padding-bottom: 2px; } .stg:first-child { padding-top: 2px; }
+.stg .r { display: flex; align-items: baseline; gap: 8px; } .stg .r i { width: 10px; height: 10px; border-radius: 3px; align-self: center; } .stg .nm { font-weight: 700; } .stg .r b { font-size: 19px; font-weight: 800; margin-inline-start: auto; } .stg .r .pc { color: var(--ink2); font-size: 13px; min-width: 36px; text-align: left; }
+.stg .bar { position: relative; direction: ltr; height: 12px; border-radius: 6px; background: var(--raise); margin-top: 9px; } .stg .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 6px; } .stg .bar u { position: absolute; top: -4px; bottom: -4px; border: 1.5px dashed var(--ink2); border-radius: 6px; }
+.stg .rg { font-size: 12.5px; color: var(--ink2); margin-top: 8px; }
 
 /* ---------- full pages over the tabs ---------- */
 #page { position: fixed; inset: 0; background: var(--bg); overflow-y: auto; z-index: 20; padding: calc(var(--safe-t) + 8px) 16px calc(var(--safe-b) + 28px); animation: rise .22s ease; -webkit-overflow-scrolling: touch; } #page > div { max-width: 560px; margin: 0 auto; }
@@ -625,7 +638,9 @@ function open(data, key, again) {
     if (w.w == null && a.weight != null) w.w = a.weight;
     if (w.kcal_act == null && a.active_kcal != null) w.kcal_act = a.active_kcal;
   }
+  for (const w of Object.values(S.well)) if (w.kcal != null || w.kcal_act != null) w.kcal_all = w.kcal ?? w.kcal_act;
   for (const d of Object.keys(S.well)) for (const m of Object.keys(SHARED)) { const f = fuse(d, m); if (f) S.well[d][m] = f.v; }
+  for (const [d, r] of Object.entries(data.readiness || {})) (S.well[d] = S.well[d] || {}).ready = r.score;
   S.days = Object.keys(S.well).filter(d => d <= today()).sort();
   S.paces = Workout.paces(data.perf?.predict?.vdot); S.ctx = { paces: S.paces, maxHr: data.athlete?.max_hr || data.perf?.predict?.hrmax || null };
   for (const id of ["boot", "lock"]) $(id).classList.add("hidden");
@@ -650,7 +665,7 @@ function route() {
   const h = decodeURIComponent(location.hash.slice(2));
   $("tabbar").classList.remove("hidden");
   if (h.startsWith("a/")) return pageWorkout(h.slice(2));
-  if (h.startsWith("m/")) return pageMetric(h.slice(2));
+  if (h.startsWith("m/")) { const [key, range] = h.slice(2).split("/"); S.night = null; S.win = null; return pageMetric(key, Number(range) || 0); }
   if (h === "send") return pageSend();
   if (h === "more") return pageMore();
   if (h === "phone") return pagePhone();
@@ -763,14 +778,33 @@ function niceTicks(min, max, count = 3) {
 }
 const PAD = { l: 6, r: 36, t: 12, b: 22 };
 const noData = '<div class="empty">עוד אין מספיק נתונים לגרף הזה</div>';
-/* Card with a headline number. Dragging on the chart changes the number and its date. */
-function chartCard(id, title, note, draw, extra = "") {
+/* Card with a headline number. Dragging on the chart changes the number and its date; a tap opens `go`, the page with the time ranges. */
+function chartCard(id, title, note, draw, extra = "", go = "") {
   S.after.push(() => whenSeen($(id), () => draw($(id), { v: $(id + "-v"), d: $(id + "-d") })));
-  return `<div class="card"><div class="ch-h"><div><h3>${title}</h3>${note ? `<div class="note">${note}</div>` : ""}</div><div class="ch-v"><b class="num" id="${id}-v"></b><span id="${id}-d"></span></div></div>${extra}<div class="chart" id="${id}"></div></div>`;
+  const tap = go ? ` data-go="${go}"` : "";
+  return `<div class="card"><div class="ch-h"${tap}><div><h3>${title}</h3>${note ? `<div class="note">${note}</div>` : ""}</div><div class="ch-v"><b class="num" id="${id}-v"></b><span id="${id}-d"></span></div></div>${extra}<div class="chart" id="${id}"${tap ? `${tap} role="button" tabindex="0" aria-label="${esc(title || "גרף")}: בחירת טווח זמן"` : ""}></div></div>`;
 }
+/* A finger on the chart shows the value under it: a bubble above the finger, and the headline number.
+   A short tap is left alone, so it can open the chart's own page. */
+let scrubbed = -1e9;
+document.addEventListener("click", ev => { if (performance.now() - scrubbed < 350) { scrubbed = -1e9; ev.preventDefault(); ev.stopPropagation(); } }, true);
+document.addEventListener("gesturestart", ev => ev.preventDefault());     // iPhone ignores the no-zoom setting in the page head
 function scrub(el, W, xs, show, rest) {
-  const at = ev => { const r = el.getBoundingClientRect(), px = (ev.clientX - r.left) * (W / r.width); let b = 0; xs.forEach((x, i) => { if (Math.abs(x - px) < Math.abs(xs[b] - px)) b = i; }); show(b); };
-  el.addEventListener("pointermove", at); el.addEventListener("pointerdown", at); el.addEventListener("pointerleave", rest); el.addEventListener("pointercancel", rest);
+  const tip = document.createElement("div"), big = document.createElement("b"), sm = document.createElement("span");
+  tip.className = "tip hidden"; big.className = "num"; tip.append(big, sm); el.appendChild(tip);
+  let from = null;
+  const at = ev => {
+    const r = el.getBoundingClientRect(), k = W / r.width, px = (ev.clientX - r.left) * k; let b = 0;
+    xs.forEach((x, i) => { if (Math.abs(x - px) < Math.abs(xs[b] - px)) b = i; });
+    if (from && Math.hypot(ev.clientX - from.x, ev.clientY - from.y) > 8) from.moved = true;
+    const t = show(b); if (!t) return;
+    big.textContent = t[0]; sm.textContent = t[1]; tip.classList.remove("hidden");
+    const half = tip.offsetWidth / 2; tip.style.left = Math.max(-8, Math.min(r.width + 8 - 2 * half, xs[b] / k - half)) + "px";
+  };
+  const off = () => { tip.classList.add("hidden"); rest(); };
+  const end = () => { if (from && (from.moved || performance.now() - from.t > 300)) scrubbed = performance.now(); from = null; };
+  el.addEventListener("pointerdown", ev => { from = { x: ev.clientX, y: ev.clientY, t: performance.now() }; window.addEventListener("pointerup", end, { once: true }); at(ev); });
+  el.addEventListener("pointermove", at); el.addEventListener("pointerleave", off); el.addEventListener("pointercancel", () => { from = null; off(); });
 }
 function xLabels(xs, sx, lab) {
   const k = xs.length < 5 ? xs.map((_, i) => i) : [0, Math.round((xs.length - 1) / 3), Math.round(2 * (xs.length - 1) / 3), xs.length - 1];
@@ -808,12 +842,14 @@ function lineChart(el, series, o) {
     const p = main.pts[i]; if (!p || p.y == null) return;
     pt.setAttribute("cx", sx(+p.x)); pt.setAttribute("cy", sy(p.y)); hair.setAttribute("x1", sx(+p.x)); hair.setAttribute("x2", sx(+p.x)); hair.style.opacity = live ? 1 : 0;
     const other = series.slice(0, -1).map(q => q.pts[i] && q.pts[i].y != null ? `${q.name} ${o.fmt(q.pts[i].y)}` : "").filter(Boolean).join(" · ");
-    if (head.v) { head.v.textContent = o.fmt(p.y); head.d.textContent = [o.when ? o.when(p.x) : fmtShort(p.x), other].filter(Boolean).join(" · "); }
+    const out = [o.fmt(p.y, p), [o.when ? o.when(p.x, p) : fmtShort(p.x), other].filter(Boolean).join(" · ")];
+    if (head.v) { head.v.textContent = out[0]; head.d.textContent = out[1]; }
+    return out;
   };
   show(lastI); scrub(el, W, main.pts.map(p => p.y == null ? -1e6 : sx(+p.x)), i => show(i, true), () => show(lastI));
   if (o.table !== false) addTable(el, series, o);
 }
-/* pts: [{x, y, c}] · o: {fmt, color, goal, h, xlab, when, head, pick, table} */
+/* pts: [{x, y, c, parts:[[value, color]]}] · o: {fmt, color, goal, h, xlab, when, head, pick, table}. Parts are stacked from the bottom. */
 function barChart(el, pts, o) {
   if (!el) return; const has = pts.filter(p => p.y != null); if (has.length < 2) { el.innerHTML = noData; return; }
   const W = Math.max(240, el.clientWidth), H = o.h || 160, ih = H - PAD.t - PAD.b, iw = W - PAD.l - PAD.r;
@@ -822,6 +858,13 @@ function barChart(el, pts, o) {
   let s = tk.map(t => `<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${sy(t)}" y2="${sy(t)}" style="stroke:var(--grid)"/><text x="${W - PAD.r + 6}" y="${sy(t) + 4}">${esc(yf(t))}</text>`).join("");
   pts.forEach((p, i) => {
     if (!p.y) return; const top = Math.min(sy(p.y), y0), h = Math.max(2, Math.abs(sy(p.y) - y0)), r = Math.min(5, bw / 2, h), x = cx(i) - bw / 2;
+    if (p.parts) {
+      const ps = p.parts.filter(q => q[0] > 0); let acc = 0;
+      s += `<g class="growb" style="animation-delay:${Math.min(i * 12, 240)}ms">${ps.map(([v, c], q) => {
+        const b = sy(acc) - (q ? 1 : 0), t = Math.min(sy(acc += v), b - 1), e = q === ps.length - 1 ? Math.min(5, bw / 2, b - t) : 0;
+        return `<path d="M${x} ${b}V${t + e}Q${x} ${t} ${x + e} ${t}H${x + bw - e}Q${x + bw} ${t} ${x + bw} ${t + e}V${b}Z" style="fill:${c}"/>`; }).join("")}</g>`;
+      return;
+    }
     const d = p.y > 0 ? `M${x} ${y0}V${top + r}Q${x} ${top} ${x + r} ${top}H${x + bw - r}Q${x + bw} ${top} ${x + bw} ${top + r}V${y0}Z` : `M${x} ${y0}V${top + h - r}Q${x} ${top + h} ${x + r} ${top + h}H${x + bw - r}Q${x + bw} ${top + h} ${x + bw} ${top + h - r}V${y0}Z`;
     s += `<path class="growb" d="${d}" data-i="${i}" style="fill:${p.c || o.color};${o.goal != null && p.y < o.goal ? "opacity:.5;" : ""}animation-delay:${Math.min(i * 12, 240)}ms"/>`;
   });
@@ -833,7 +876,9 @@ function barChart(el, pts, o) {
   const hair = el.querySelector(".hair"), head = o.head || {}, lastI = o.pick ?? pts.reduce((b, p, i) => p.y != null ? i : b, 0);
   const show = (i, live) => {
     const p = pts[i]; if (!p) return; hair.setAttribute("x1", cx(i)); hair.setAttribute("x2", cx(i)); hair.style.opacity = live ? .5 : 0;
-    if (head.v) { head.v.textContent = p.y == null ? "–" : o.fmt(p.y, p); head.d.textContent = o.when ? o.when(p.x, p) : fmtShort(p.x); }
+    const out = [p.y == null ? "–" : o.fmt(p.y, p), o.when ? o.when(p.x, p) : fmtShort(p.x)];
+    if (head.v) { head.v.textContent = out[0]; head.d.textContent = out[1]; }
+    return out;
   };
   if (o.rest) { head.v.textContent = o.rest[0]; head.d.textContent = o.rest[1]; } else show(lastI);
   scrub(el, W, pts.map((_, i) => cx(i)), i => show(i, true), () => { hair.style.opacity = 0; if (o.rest) { head.v.textContent = o.rest[0]; head.d.textContent = o.rest[1]; } else show(lastI); });
@@ -850,11 +895,17 @@ function addTable(el, series, o) {
   });
   el.after(det);
 }
-/* A day's curve, midnight to midnight. rows: [[minute, value]] */
+/* A day's curve, or a window of it. rows: [[minute, value]] · o.win: [from, to] in minutes · o.between: fill in between far-apart readings */
+const clock = m => `${String(Math.floor((m + 1440) % 1440 / 60)).padStart(2, "0")}:${String((m + 1440) % 60).padStart(2, "0")}`;
+function between(rows, step = 2) {                 // Body Battery arrives as turning points; the line between them is an estimate
+  return rows.flatMap(([x, y], i) => { const n = rows[i + 1], out = [[x, y]]; if (n) for (let m = x + step; m < n[0]; m += step) out.push([m, y + (n[1] - y) * (m - x) / (n[0] - x), 1]); return out; });
+}
 function dayCurve(el, head, rows, name, color, o = {}) {
-  const clock = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-  const pts = []; let prev = null; for (const [x, y] of rows) { if (prev != null && x - prev > (o.hole || 45)) pts.push({ x: prev + 5, y: null }, { x: prev + 6, y: null }); pts.push({ x, y }); prev = x; }
-  lineChart(el, [{ name, color, pts, area: true }], { fmt: v => String(Math.round(v)), dom: [0, 1440], ticks: [[0, "00"], [360, "06"], [720, "12"], [1080, "18"], [1425, "24"]], when: clock, h: 128, gap: 1, table: false, head, ...o });
+  const [a, b] = o.win || [0, 1440], len = b - a, all = o.between ? between(rows) : rows;
+  const pts = []; let prev = null; for (const [x, y, est] of all) { if (x < a || x > b) continue; if (prev != null && x - prev > (o.hole || 45)) pts.push({ x: prev + 5, y: null }, { x: prev + 6, y: null }); pts.push({ x, y, est }); prev = x; }
+  const step = len > 720 ? 360 : len > 360 ? 180 : len > 180 ? 120 : len > 60 ? 60 : 15, ticks = [];
+  for (let m = Math.ceil(a / step) * step; m <= b; m += step) ticks.push(len > 720 ? [Math.min(m, 1425), String(m / 60).padStart(2, "0")] : [m, m === 1440 ? "24:00" : clock(m)]);
+  lineChart(el, [{ name, color, pts, area: true }], { fmt: (v, p) => `${p?.est ? "~" : ""}${Math.round(v)}`, dom: [a, b], ticks, when: clock, h: 128, gap: 1, table: false, head, ...o });
 }
 
 /* ================= today ================= */
@@ -885,6 +936,22 @@ const mhead = (icon, color, title, v, unit, side) => `<div class="mhead"><div><d
 const stack = (parts, cls = "") => { const t = sum(parts.map(p => p[1])) || 1; return `<div class="stack ${cls}">${parts.filter(p => p[1] > 0).map(p => `<i style="flex:${(p[1] / t * 100).toFixed(1)};background:${p[2]};${p[3] ? `opacity:${p[3]}` : ""}"></i>`).join("")}</div>`; };
 const keys = parts => `<div class="keys">${parts.filter(p => p[1] > 0).map(p => `<span><i style="background:${p[2]};${p[3] ? `opacity:${p[3]}` : ""}"></i>${p[0]} <b class="num">${p[4]}</b></span>`).join("")}</div>`;
 
+/* A day's readings [[minute, value]]. Today's Body Battery line is carried on to the watch's latest value. */
+function curveOf(d, k) {
+  const rows = S.data.intraday?.[d]?.[k] || [], g = S.garmin[d]; if (k !== "bb" || d !== today() || !rows.length || g?.bb_now == null || g.asof?.slice(0, 10) !== d) return rows;
+  const at = +g.asof.slice(11, 13) * 60 + +g.asof.slice(14, 16); return at > rows[rows.length - 1][0] ? rows.concat([[at, g.bb_now]]) : rows;
+}
+/* Calories of one day: everything burned, and how much of it by moving. */
+function kcalHTML(d) {
+  const g = S.garmin[d] || {}, act = g.kcal_act, rest = act != null ? Math.max(0, g.kcal - act) : null;
+  const upTo = d === today() && g.asof?.slice(0, 10) === d ? `עד ${g.asof.slice(11)}` : "";
+  return mhead("flame", "var(--kcal)", d === today() ? "קלוריות היום" : "קלוריות", nf(g.kcal), "סה״כ", act != null ? `פעילות <b class="num">${nf(act)}</b><br>${Math.round(act / (g.kcal || 1) * 100)}% מהסך הכול` : upTo)
+    + (act != null ? stack([["", act, "var(--kcal)"], ["", rest, "var(--z1)"]]) + `<div class="keys"><span><i style="background:var(--kcal)"></i>פעילות <b class="num">${nf(act)}</b></span><span><i style="background:var(--z1)"></i>מנוחה <b class="num">${nf(rest)}</b></span>${upTo ? `<span>${upTo}</span>` : ""}</div>` : "");
+}
+/* The night's stages: [{k, name, c, h (hours), lo, hi (recommended share, %)}] */
+const STAGE = [["d", "עמוקה", "deep", "var(--sl-deep)"], ["l", "קלה", "light", "var(--sl-light)"], ["r", "REM", "rem", "var(--sl-rem)"], ["a", "ערות", "awake", "var(--sl-awake)"]];
+const stagesOf = g => STAGE.map(([k, name, f, c]) => ({ k, name, c, h: g[f + "_h"] || 0, lo: g[f + "_lo"], hi: g[f + "_hi"] }));
+
 function viewHome() {
   const t = today(), d = S.day && S.day <= t ? S.day : t, isT = d === t, g = S.garmin[d] || {}, w = S.well[d] || {}, cur = S.data.intraday?.[d] || {};
   const steps = fuse(d, "steps"), km = fuse(d, "km"), fl = fuse(d, "floors"), goal = stepGoal(d), kg = kcalGoal(), im = week7(d, "im"), ig = lastGoal("im_goal") || 150;
@@ -893,43 +960,43 @@ function viewHome() {
 
   h += `<div class="card track">${lanesSVG([[(steps?.v || 0) / goal, "var(--steps)"], [(w.kcal_act || 0) / kg, "var(--kcal)"], [im / ig, "var(--im)"]], steps ? nf(steps.v) : "–", `צעדים מתוך ${nf(goal)}`)}
     <div class="legend3">
-      <button data-go="m/steps"><span class="k"><i style="background:var(--steps)"></i>צעדים</span><b class="num">${Math.round((steps?.v || 0) / goal * 100)}%</b>${steps ? srcTag(steps) : '<span class="g">אין נתון</span>'}</button>
-      <button data-go="m/kcal"><span class="k"><i style="background:var(--kcal)"></i>קל׳ פעילות</span><b class="num">${w.kcal_act != null ? nf(w.kcal_act) : "–"}</b><span class="g">יום רגיל: ${n(nf(kg))}</span></button>
-      <button data-go="m/im"><span class="k"><i style="background:var(--im)"></i>דק׳ עצימות</span><b class="num">${nf(im)}</b><span class="g">7 ימים, יעד ${n(ig)}</span></button></div></div>`;
+      <button data-go="m/steps/7"><span class="k"><i style="background:var(--steps)"></i>צעדים</span><b class="num">${Math.round((steps?.v || 0) / goal * 100)}%</b>${steps ? srcTag(steps) : '<span class="g">אין נתון</span>'}</button>
+      <button data-go="m/kcal/7"><span class="k"><i style="background:var(--kcal)"></i>קל׳ פעילות</span><b class="num">${w.kcal_act != null ? nf(w.kcal_act) : "–"}</b><span class="g">${g.kcal != null ? `מתוך ${n(nf(g.kcal))}` : `יום רגיל: ${n(nf(kg))}`}</span></button>
+      <button data-go="m/im/7"><span class="k"><i style="background:var(--im)"></i>דק׳ עצימות</span><b class="num">${nf(im)}</b><span class="g">7 ימים, יעד ${n(ig)}</span></button></div></div>`;
   S.after.push(() => requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll(".lane.v").forEach(p => { p.style.strokeDasharray = `${p.dataset.q} 1000`; }))));
 
   const r = (S.data.readiness || {})[d];
   if (r) h += `<button class="card rstrip" data-go="ready"><span class="sc num" style="color:${BANDS[r.band][1]}">${r.score}</span><span><span class="t">מוכנות ${BANDS[r.band][0]}</span><span class="s" style="display:block">${advice(r.band)}</span></span><span class="go">${ic("go")}</span></button>`;
   if (!S.garmin[d]) h += `<div class="notice">${ic("watch")}<div><b>אין נתונים מהשעון ${isT ? "היום" : "ביום הזה"}</b><span class="mut">${isT ? "פותחים את Garmin Connect בטלפון כדי שהשעון יסתנכרן. הנתונים יופיעו כאן בסנכרון הבא." : "השעון לא סונכרן או לא היה על היד."}</span></div></div>`;
 
+  if (g.kcal != null) h += `<button class="card" data-go="m/kcal/7">${kcalHTML(d)}</button>`;
+
   if (g.bb_max != null) {
-    const has = cur.bb?.length > 2, now = isT && g.bb_now != null ? g.bb_now : g.bb_max, at = isT && g.asof?.slice(0, 10) === d ? +g.asof.slice(11, 13) * 60 + +g.asof.slice(14, 16) : null;
-    const line = has ? cur.bb.concat(at && g.bb_now != null && at > cur.bb[cur.bb.length - 1][0] ? [[at, g.bb_now]] : []) : [], stale = at != null && (Date.now() - new Date(g.asof)) > 45 * 60000;
-    h += `<button class="card" data-go="m/bb">${mhead("battery", "var(--bb)", "Body Battery", now, isT && g.bb_now != null ? (stale ? `ב-${g.asof.slice(11)}` : "עכשיו") : "שיא היום", `${g.bb_charged != null ? `נטען <b class="num">+${g.bb_charged}</b><br>` : ""}${g.bb_drained != null ? `התרוקן <b class="num">−${g.bb_drained}</b>` : `טווח <b class="num">${g.bb_min}–${g.bb_max}</b>`}`)}
+    const has = cur.bb?.length > 2, now = isT && g.bb_now != null ? g.bb_now : g.bb_max, line = curveOf(d, "bb"), stale = isT && g.asof?.slice(0, 10) === d && (Date.now() - new Date(g.asof)) > 45 * 60000;
+    h += `<button class="card" data-go="m/bb/1">${mhead("battery", "var(--bb)", "Body Battery", now, isT && g.bb_now != null ? (stale ? `ב-${g.asof.slice(11)}` : "עכשיו") : "שיא היום", `${g.bb_charged != null ? `נטען <b class="num">+${g.bb_charged}</b><br>` : ""}${g.bb_drained != null ? `התרוקן <b class="num">−${g.bb_drained}</b>` : `טווח <b class="num">${g.bb_min}–${g.bb_max}</b>`}`)}
       ${has ? '<div class="chart" id="cBb"></div>' : `<div class="stack"><i style="flex:${g.bb_min || 0};background:var(--raise)"></i><i style="flex:${Math.max(1, g.bb_max - (g.bb_min || 0))};background:var(--bb)"></i><i style="flex:${Math.max(0.1, 100 - g.bb_max)};background:var(--raise)"></i></div>`}</button>`;
-    if (has) S.after.push(() => dayCurve($("cBb"), null, line, "Body Battery", "var(--bb)", { zero: true, hole: 600 }));
+    if (has) S.after.push(() => dayCurve($("cBb"), null, line, "Body Battery", "var(--bb)", { zero: true, hole: 600, between: true }));
   }
   if (w.sleep != null) {
-    const st = [["עמוקה", g.deep_h, "var(--sl-deep)"], ["קלה", g.light_h, "var(--sl-light)"], ["REM", g.rem_h, "var(--sl-rem)"], ["ערות", g.awake_h, "var(--sl-awake)"]].map(p => [p[0], p[1] || 0, p[2], 0, hhmm((p[1] || 0) * 60)]);
-    h += `<button class="card" data-go="m/sleep">${mhead("moon", "var(--sleep)", isT ? "הלילה" : "שינה", hhmm(w.sleep * 60), "שעות", `${w.ss != null ? `ציון <b class="num">${w.ss}</b><br>` : ""}${g.sleep_from && g.sleep_to ? n(`${g.sleep_from.slice(11)}–${g.sleep_to.slice(11)}`) : g.sleep_need_min ? `צורך ${n(hhmm(g.sleep_need_min))}` : ""}`)}${sum(st.map(x => x[1])) ? stack(st) + keys(st) : ""}</button>`;
+    const st = stagesOf(g).map(p => [p.name, p.h, p.c, 0, hhmm(p.h * 60)]);
+    h += `<button class="card" data-go="m/sleep/1">${mhead("moon", "var(--sleep)", isT ? "הלילה" : "שינה", hhmm(w.sleep * 60), "שעות", `${w.ss != null ? `ציון <b class="num">${w.ss}</b><br>` : ""}${g.sleep_from && g.sleep_to ? n(`${g.sleep_from.slice(11)}–${g.sleep_to.slice(11)}`) : g.sleep_need_min ? `צורך ${n(hhmm(g.sleep_need_min))}` : ""}`)}${sum(st.map(x => x[1])) ? stack(st) + keys(st) : ""}</button>`;
   }
   if (g.rhr != null || w.rhr != null) {
     const has = cur.hr?.length > 2;
-    h += `<button class="card" data-go="m/rhr">${mhead("heart", "var(--hr)", "דופק", g.rhr ?? w.rhr, "במנוחה", g.hr_max != null ? `גבוה <b class="num">${g.hr_max}</b><br>נמוך <b class="num">${g.hr_min ?? "–"}</b>` : "")}${has ? '<div class="chart" id="cHr"></div>' : ""}</button>`;
+    h += `<button class="card" data-go="m/rhr/${has ? 1 : 30}">${mhead("heart", "var(--hr)", "דופק", g.rhr ?? w.rhr, "במנוחה", g.hr_max != null ? `גבוה <b class="num">${g.hr_max}</b><br>נמוך <b class="num">${g.hr_min ?? "–"}</b>` : "")}${has ? '<div class="chart" id="cHr"></div>' : ""}</button>`;
     if (has) S.after.push(() => dayCurve($("cHr"), null, cur.hr, "דופק", "var(--hr)"));
   }
   const halves = [];
   if (g.stress != null) {
     const st = [["רגיעה", g.st_rest, "var(--z1)", 0], ["נמוך", g.st_low, "var(--stress)", .4], ["בינוני", g.st_med, "var(--stress)", .7], ["גבוה", g.st_high, "var(--stress)", 1]].map(p => [p[0], p[1] || 0, p[2], p[3]]);
-    halves.push(`<button class="half" data-go="m/stress"><span class="k" style="color:var(--stress)">${ic("wave")}סטרס</span><span class="v num">${g.stress}</span><span class="d">${g.stress <= 25 ? "רגוע" : g.stress <= 50 ? "נמוך" : g.stress <= 75 ? "בינוני" : "גבוה"}${g.st_rest ? `, ${hm(g.st_rest)} רגיעה` : ""}</span>${sum(st.map(x => x[1])) ? `<span class="foot">${stack(st, "thin")}</span>` : ""}</button>`);
+    halves.push(`<button class="half" data-go="m/stress/7"><span class="k" style="color:var(--stress)">${ic("wave")}סטרס</span><span class="v num">${g.stress}</span><span class="d">${g.stress <= 25 ? "רגוע" : g.stress <= 50 ? "נמוך" : g.stress <= 75 ? "בינוני" : "גבוה"}${g.st_rest ? `, ${hm(g.st_rest)} רגיעה` : ""}</span>${sum(st.map(x => x[1])) ? `<span class="foot">${stack(st, "thin")}</span>` : ""}</button>`);
   }
-  if (g.kcal != null) halves.push(`<button class="half" data-go="m/kcal"><span class="k" style="color:var(--kcal)">${ic("flame")}קלוריות</span><span class="v num">${nf(g.kcal)}</span><span class="d">${g.kcal_act != null ? `${n(nf(g.kcal_act))} מפעילות` : "סך הכול"}</span>${g.kcal_act != null ? `<span class="foot">${stack([["", g.kcal - g.kcal_act, "var(--z1)"], ["", g.kcal_act, "var(--kcal)"]], "thin")}</span>` : ""}</button>`);
-  if (km) halves.push(`<button class="half" data-go="m/km"><span class="k" style="color:var(--steps)">${ic("route")}מרחק</span><span class="v num">${km.v.toFixed(1)}<small>ק״מ</small></span><span class="d">הליכה וריצה</span><span class="foot">${srcTag(km)}</span></button>`);
-  if (fl) halves.push(`<button class="half" data-go="m/floors"><span class="k" style="color:var(--im)">${ic("stairs")}קומות</span><span class="v num">${nf(fl.v)}</span><span class="d">${g.floors_goal ? `יעד ${n(g.floors_goal)}` : "עלייה"}</span><span class="foot">${srcTag(fl)}</span></button>`);
+  if (km) halves.push(`<button class="half" data-go="m/km/7"><span class="k" style="color:var(--steps)">${ic("route")}מרחק</span><span class="v num">${km.v.toFixed(1)}<small>ק״מ</small></span><span class="d">הליכה וריצה</span><span class="foot">${srcTag(km)}</span></button>`);
+  if (fl) halves.push(`<button class="half" data-go="m/floors/7"><span class="k" style="color:var(--im)">${ic("stairs")}קומות</span><span class="v num">${nf(fl.v)}</span><span class="d">${g.floors_goal ? `יעד ${n(g.floors_goal)}` : "עלייה"}</span><span class="foot">${srcTag(fl)}</span></button>`);
   if (halves.length) h += `<div class="halves">${halves.join("")}</div>`;
 
   const wk = Array.from({ length: 7 }, (_, i) => addDays(d, i - 6)), avg = median(wk.map(x => S.well[x]?.steps).filter(x => x != null));
-  h += `<div class="sec"><h2>צעדים בשבוע</h2><span>${avg ? `ביום טיפוסי ${n(nf(avg))}` : ""}</span></div>` + chartCard("cWk", "", "", (el, head) => barChart(el, wk.map(x => ({ x: fromKey(x), y: S.well[x]?.steps ?? null })), { name: "צעדים", color: "var(--steps)", goal, fmt: nf, head, xlab: x => x.toLocaleDateString("he-IL", { weekday: "narrow" }), when: x => x.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "numeric" }) }));
+  h += `<div class="sec"><h2>צעדים בשבוע</h2><span>${avg ? `ביום טיפוסי ${n(nf(avg))}` : ""}</span></div>` + chartCard("cWk", "", "", (el, head) => barChart(el, wk.map(x => ({ x: fromKey(x), y: S.well[x]?.steps ?? null })), { name: "צעדים", color: "var(--steps)", goal, fmt: nf, head, xlab: x => x.toLocaleDateString("he-IL", { weekday: "narrow" }), when: x => x.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "numeric" }) }), "", "m/steps/7");
   return h + `<div class="sec"><h2>שעון מול אייפון</h2><button data-go="phone">איך זה עובד</button></div>` + crossHTML(d);
 }
 const ST = { ok: ["תואם", "var(--good)"], near: ["פער קטן", "var(--warn)"], bad: ["פער גדול", "var(--bad)"], part: ["יום חלקי", "var(--ink3)"], one: ["מקור אחד", "var(--ink3)"] };
@@ -954,27 +1021,161 @@ function appleStatus() {
 /* ================= one metric over time ================= */
 const METRICS = {
   steps: { t: "צעדים", k: "steps", c: "var(--steps)", f: nf, bar: 1, goal: () => stepGoal(today()) }, km: { t: "מרחק", k: "km", c: "var(--steps)", f: v => v.toFixed(1) + " ק״מ", yf: v => v, bar: 1 }, floors: { t: "קומות", k: "floors", c: "var(--im)", f: nf, bar: 1 },
-  kcal: { t: "קלוריות פעילות", k: "kcal_act", c: "var(--kcal)", f: nf, bar: 1, goal: kcalGoal, note: "הקו הוא היום הרגיל שלך: החציון של 28 הימים האחרונים." }, im: { t: "דקות עצימות", k: "im", c: "var(--im)", f: nf, bar: 1, note: "דקה עצימה נספרת פעמיים, כמו ב-Garmin." },
-  bb: { t: "Body Battery, שיא יומי", k: "bb_max", c: "var(--bb)", f: v => String(Math.round(v)) }, sleep: { t: "שינה", k: "sleep", c: "var(--sleep)", f: v => hhmm(v * 60), yf: v => v, bar: 1, goal: () => (lastGoal("sleep_need_min") || 450) / 60 },
-  rhr: { t: "דופק במנוחה", k: "rhr", c: "var(--hr)", f: v => String(Math.round(v)), base: 1, low: 1 }, stress: { t: "סטרס ממוצע", k: "stress", c: "var(--stress)", f: v => String(Math.round(v)), base: 1, low: 1 }, hrv: { t: "HRV לילי", k: "hrv", c: "var(--hrv)", f: v => `\u2066${Math.round(v)} ms\u2069`, yf: v => v, base: 1 },
+  kcal: { t: "קלוריות", k: "kcal_all", c: "var(--kcal)", f: nf, bar: 1, note: "כל מה ששרפת. החלק הצהוב: מפעילות", sub: w => w.kcal_act != null ? `פעילות ${nf(w.kcal_act)}` : "",
+    parts: w => w.kcal == null ? [[w.kcal_act, "var(--kcal)"]] : [[w.kcal_act || 0, "var(--kcal)"], [w.kcal - (w.kcal_act || 0), "var(--z1)"]] }, im: { t: "דקות עצימות", k: "im", c: "var(--im)", f: nf, bar: 1, note: "דקה עצימה נספרת פעמיים, כמו ב-Garmin." },
+  bb: { t: "Body Battery, שיא יומי", k: "bb_max", c: "var(--bb)", f: v => String(Math.round(v)), day: { k: "bb", t: "Body Battery", o: { zero: true, hole: 600, between: true } } },
+  ready: { t: "מוכנות", k: "ready", c: "var(--good)", cf: v => BANDS[bandOf(v)][1], f: v => String(Math.round(v)), bar: 1, sub: (w, v) => BANDS[bandOf(v)][0] }, sleep: { t: "שינה", k: "sleep", c: "var(--sleep)", f: v => hhmm(v * 60), yf: v => v, bar: 1, goal: () => (lastGoal("sleep_need_min") || 450) / 60,
+    parts: w => { const p = stagesOf(w).filter(x => x.k !== "a" && x.h).map(x => [x.h, x.c]); return p.length ? p : [[w.sleep, "var(--sleep)"]]; } },
+  rhr: { t: "דופק במנוחה", k: "rhr", c: "var(--hr)", f: v => String(Math.round(v)), base: 1, low: 1, day: { k: "hr", t: "דופק", o: {} } }, stress: { t: "סטרס ממוצע", k: "stress", c: "var(--stress)", f: v => String(Math.round(v)), base: 1, low: 1 }, hrv: { t: "HRV לילי", k: "hrv", c: "var(--hrv)", f: v => `\u2066${Math.round(v)} ms\u2069`, yf: v => v, base: 1 },
 };
 function baseline(k, days) { const v = days.map(d => S.well[d]?.[k]).filter(x => x != null); if (v.length < 7) return null; const m = sum(v) / v.length, sd = Math.sqrt(sum(v.map(x => (x - m) ** 2)) / v.length); return [m - Math.max(sd, m * .04), m + Math.max(sd, m * .04)]; }
-function metricChart(id, key, range, title, note) {
+/* Bars for more than 4 months would be thinner than a pixel, so they become a daily average per week. */
+function byWeek(pts) {
+  const out = new Map();
+  for (const p of pts) { const k = dayKey(weekStart(p.x)); if (!out.has(k)) out.set(k, []); if (p.y != null) out.get(k).push(p); }
+  const avg = a => a.length ? sum(a) / a.length : null;
+  return [...out].map(([k, l]) => ({ x: fromKey(k), week: 1, y: avg(l.map(p => p.y)), w: { kcal_act: avg(l.map(p => p.w?.kcal_act).filter(v => v != null)) },
+    parts: l[0]?.parts && Object.values(l.flatMap(p => p.parts).reduce((o, [v, c]) => { (o[c] = o[c] || [0, c])[0] += v / l.length; return o; }, {})) }));
+}
+function metricChart(id, key, range, title, note, go = `m/${key}/${range}`) {
   const m = METRICS[key], from = addDays(today(), -range + 1), first = S.days.find(d => S.well[d][m.k] != null);
   const days = []; for (let d = first && first > from ? first : from; d <= today(); d = addDays(d, 1)) days.push(d);
-  const pts = days.map(d => ({ x: fromKey(d), y: S.well[d]?.[m.k] ?? null })), goal = m.goal && m.goal();
+  let pts = days.map(d => { const w = S.well[d], y = w?.[m.k] ?? null; return { x: fromKey(d), y, w, c: m.cf && y != null ? m.cf(y) : "", parts: m.parts && y != null ? m.parts(w) : null }; });
+  const goal = m.goal && m.goal(), weekly = m.bar && pts.length > 120; if (weekly) pts = byWeek(pts).map(p => ({ ...p, c: m.cf && p.y != null ? m.cf(p.y) : "" }));
+  const when = (x, p) => [p?.week ? `שבוע ${fmtDM(x)}, ממוצע ליום` : range <= 7 ? x.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "numeric" }) : fmtShort(x), p?.y != null && m.sub ? m.sub(p.w || {}, p.y) : ""].filter(Boolean).join(" · ");
   return chartCard(id, title ?? m.t, note ?? m.note ?? "", (el, head) => m.bar
-    ? barChart(el, pts, { name: m.t, color: m.c, fmt: m.f, yfmt: m.yf, goal, head })
-    : lineChart(el, [{ name: m.t, color: m.c, pts, area: true }], { fmt: m.f, yfmt: m.yf, head, band: m.base ? baseline(m.k, days) : null }));
+    ? barChart(el, pts, { name: m.t, color: m.c, fmt: m.f, yfmt: m.yf, goal, head, when, xlab: range <= 7 ? x => x.toLocaleDateString("he-IL", { weekday: "narrow" }) : undefined })
+    : lineChart(el, [{ name: m.t, color: m.c, pts, area: true }], { fmt: m.f, yfmt: m.yf, head, when, band: m.base ? baseline(m.k, days) : null }), "", go);
 }
-function pageMetric(key) {
-  const m = METRICS[key]; if (!m) { location.hash = "#/home"; return; }
-  const last = S.days.filter(d => S.well[d][m.k] != null).slice(-30), v = last.map(d => S.well[d][m.k]), d = S.day || today(); S.after = [];
-  const best = v.length ? (m.low ? Math.min : Math.max)(...v) : null;
-  page(m.t, `${metricChart("mx", key, 30)}
-    ${v.length ? `<div class="card"><div class="facts"><div class="fact"><b class="num">${m.f(sum(v) / v.length)}</b>ממוצע ב-${last.length} ימים</div><div class="fact"><b class="num">${m.f(best)}</b>${m.low ? "הנמוך ביותר" : "הגבוה ביותר"}</div><div class="fact"><b class="num">${m.goal ? `${last.filter(x => S.well[x][m.k] >= m.goal(x)).length}/${last.length}` : m.f(median(v))}</b>${m.goal ? "ימים מעל הקו" : "יום טיפוסי"}</div></div></div>` : ""}
-    ${SHARED[key] ? `<div class="sec"><h2>שני המקורות</h2><span>${fmtShort(fromKey(d))}</span></div>${crossHTML(d)}` : ""}`, "home");
+
+/* ================= a chart's own page: pick the time range ================= */
+const RANGES = [[1, "יום"], [7, "שבוע"], [30, "חודש"], [90, "3 חוד׳"], [365, "שנה"]];
+const WINS = [[1440, "יממה"], [720, "12 שע׳"], [360, "6 שע׳"], [180, "3 שע׳"], [60, "שעה"]];
+const rangeSeg = (cur, list) => `<div class="seg" role="tablist" aria-label="טווח זמן">${list.map(([r, t]) => `<button data-r="${r}" role="tab" aria-selected="${r === cur}" class="${r === cur ? "on" : ""}">${t}</button>`).join("")}</div>`;
+/* Time runs left to right in every chart, so "earlier" is the left arrow. */
+const pager = (title, sub, prev, next, cls = "") => `<div class="pager ${cls}"><button class="round" data-step="-1" aria-label="אחורה בזמן" ${prev ? "" : "disabled"}>${ic("go")}</button><div>${title}<span>${sub || ""}</span></div><button class="round" data-step="1" aria-label="קדימה בזמן" ${next ? "" : "disabled"}>${ic("back")}</button></div>`;
+const facts = list => { const l = list.filter(x => x && x[0] != null && x[0] !== ""); return l.length ? `<div class="card"><div class="facts">${l.map(([v, t]) => `<div class="fact"><b class="num">${v}</b>${t}</div>`).join("")}</div></div>` : ""; };
+const dayTitle = d => d === today() ? "היום" : d === addDays(today(), -1) ? "אתמול" : fromKey(d).toLocaleDateString("he-IL", { weekday: "long" });
+function openRange(title, range, list, body, redraw) {
+  S.after = []; const html = body();
+  page(title, rangeSeg(range, list) + html);
+  $("page").querySelectorAll("[data-r]").forEach(b => b.addEventListener("click", () => redraw(Number(b.dataset.r))));
   S.after.forEach(f => f()); S.after = [];
+}
+function pageMetric(key, range) {
+  if (CHARTS[key]) return pageChart(key, range);
+  const m = METRICS[key]; if (!m) { location.hash = "#/home"; return; }
+  if (key === "sleep") return pageSleep(range || 1);
+  const list = RANGES.filter(([r]) => r > 1 || m.day); range = list.some(([r]) => r === range) ? range : m.day ? 1 : 30;
+  if (range === 1) return pageDay(key);
+  openRange(m.t, range, list, () => {
+    const last = S.days.filter(d => S.well[d][m.k] != null && d > addDays(today(), -range)), v = last.map(d => S.well[d][m.k]), d = S.day || today(), act = last.map(x => S.well[x].kcal_act).filter(x => x != null);
+    const top = key === "kcal" && S.garmin[d]?.kcal != null ? `<div class="card">${kcalHTML(d)}</div>` : "";
+    const best = v.length ? (m.low ? Math.min : Math.max)(...v) : null;
+    return top + metricChart("mx", key, range, top ? "לאורך זמן" : undefined, undefined, "")
+      + (!v.length ? "" : facts([[m.f(sum(v) / v.length), `ממוצע ב-${last.length} ימים`], [m.f(best), m.low ? "הנמוך ביותר" : "הגבוה ביותר"],
+        key === "kcal" ? [act.length ? nf(sum(act) / act.length) : null, "מזה פעילות, בממוצע"] : [m.goal ? `${last.filter(x => S.well[x][m.k] >= m.goal(x)).length}/${last.length}` : m.f(median(v)), m.goal ? "ימים מעל הקו" : "יום טיפוסי"]]))
+      + (SHARED[key] ? `<div class="sec"><h2>שני המקורות</h2><span>${fmtShort(fromKey(d))}</span></div>${crossHTML(d)}` : "");
+  }, r => pageMetric(key, r));
+}
+/* One day, minute by minute, with a window of 24 hours down to one. */
+function pageDay(key) {
+  const m = METRICS[key], cur = S.data.intraday || {}, has = Object.keys(cur).filter(d => d <= today() && cur[d][m.day.k]?.length > 2).sort();
+  const list = RANGES;
+  if (!S.win) { const d = S.day || today(); S.win = { day: has.includes(d) ? d : has[has.length - 1] || d, from: 0, len: 1440 }; }
+  const w = S.win, rows = curveOf(w.day, m.day.k), to = w.from + w.len, seen = rows.filter(r => r[0] >= w.from && r[0] <= to), lastM = rows.length ? rows[rows.length - 1][0] : 0;
+  const prev = w.from > (rows[0]?.[0] ?? 1440) || has.some(d => d < w.day), next = to <= lastM || has.some(d => d > w.day);
+  openRange(m.day.t, 1, list, () => {
+    const v = seen.map(r => r[1]), hiR = seen.reduce((a, r) => !a || r[1] > a[1] ? r : a, null), loR = seen.reduce((a, r) => !a || r[1] < a[1] ? r : a, null);
+    return chartCard("mx", m.day.t, "", (el, head) => dayCurve(el, head, rows, m.day.t, m.c, { ...m.day.o, win: [w.from, to], h: 210 }),
+      pager(`${dayTitle(w.day)}, ${fmtDM(fromKey(w.day))}`, w.len === 1440 ? "כל היממה" : n(`${clock(w.from)}–${to === 1440 ? "24:00" : clock(to)}`), prev, next)
+      + `<div class="chips win">${WINS.map(([l, t]) => `<button class="chip ${l === w.len ? "on" : ""}" data-len="${l}">${t}</button>`).join("")}</div>`)
+      + (v.length ? facts([[hiR[1], `הגבוה, ב-${n(clock(hiR[0]))}`], [loR[1], `הנמוך, ב-${n(clock(loR[0]))}`], m.day.o.between ? [v[v.length - 1], "בסוף הטווח"] : [Math.round(sum(v) / v.length), "ממוצע"]]) : "")
+      + (m.day.o.between ? '<div class="tiny mut" style="margin:10px 4px 0">Garmin שולחת רק את נקודות המפנה. ערך עם ~ הוא הערכה ביניהן.</div>' : "");
+  }, r => pageMetric(key, r));
+  $("page").querySelectorAll("[data-len]").forEach(b => b.addEventListener("click", () => {   // keep the end of what is on screen
+    const len = Number(b.dataset.len), end = Math.min(1440, Math.max(len, Math.ceil(Math.min(to, seen.length ? seen[seen.length - 1][0] + 1 : to) / 60) * 60));
+    S.win = { day: w.day, len, from: len === 1440 ? 0 : end - len }; pageDay(key);
+  }));
+  $("page").querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
+    const dir = Number(b.dataset.step); let from = w.from + dir * w.len, day = w.day;
+    if (from <= -w.len || (dir < 0 && from + w.len <= (rows[0]?.[0] ?? 0))) { day = has.filter(d => d < w.day).pop() || day; from = 1440 - w.len; }
+    else if (from >= 1440 || (dir > 0 && from > lastM)) { day = has.find(d => d > w.day) || day; from = 0; }
+    S.win = { day, len: w.len, from: Math.max(0, Math.min(1440 - w.len, from)) }; pageDay(key);
+  }));
+}
+/* The other charts of the app: each draws itself for any range. */
+const perfPts = (l, range) => (l || []).filter(p => p[0] >= addDays(today(), -range));
+const CHARTS = {
+  fit: ["כושר ועייפות", (id, range, go) => {
+    const days = S.days.filter(d => d >= addDays(today(), -range) && (!S.data.load_since || d >= S.data.load_since)), pts = k => days.map(d => ({ x: fromKey(d), y: S.well[d][k] ?? null })), n0 = loadDays();
+    return chartCard(id, "כושר ועייפות", n0 < 42 ? `הכושר עוד נבנה: ${n0} מתוך 42 ימים. עד אז הקו עולה גם באימון קבוע` : "כושר: עומס ב-6 שבועות. עייפות: בשבוע האחרון", (el, head) => lineChart(el, [{ name: "עייפות", color: "var(--steps)", pts: pts("atl") }, { name: "כושר", color: "var(--bb)", pts: pts("ctl"), area: true }], { fmt: v => String(Math.round(v)), head, zero: true }), `<div class="keys"><span><i style="background:var(--bb)"></i>כושר</span><span><i style="background:var(--steps)"></i>עייפות</span></div>`, go);
+  }],
+  load: ["עומס שבועי", (id, range, go) => {
+    const nW = Math.min(52, Math.max(6, Math.ceil(range / 7))), weeks = Array.from({ length: nW }, (_, i) => weekStats(nW - 1 - i));
+    return chartCard(id, "עומס שבועי", "", (el, head) => barChart(el, weeks.map(w => ({ x: w.start, y: Math.round(w.load) })), { name: "עומס", color: "var(--kcal)", pick: weeks.length - (weeks[weeks.length - 1].load ? 1 : 2), fmt: nf, head, when: x => `שבוע ${fmtDM(x)}` }), "", go);
+  }],
+  p10: ["תחזית 10 ק״מ", (id, range, go) => chartCard(id, "תחזית 10 ק״מ", "גבוה בגרף = מהיר יותר", (el, head) => lineChart(el, [{ name: "10 ק״מ", color: "var(--bb)", pts: perfPts(S.data.perf?.predict?.series, range).map(p => ({ x: fromKey(p[0]), y: p[2] })) }], { invert: true, fmt: fmtTime, yfmt: fmtTime, head }), "", go)],
+  eff: ["קצב באותו דופק", (id, range, go) => chartCard(id, "קצב באותו דופק", S.data.perf?.eff ? `ריצות קלות בדופק ${S.data.perf.eff.ref_hr}. גבוה בגרף = יעיל יותר` : "צריך כמה שבועות של ריצות קלות", (el, head) => lineChart(el, [{ name: "קצב", color: "var(--im)", pts: perfPts(S.data.perf?.eff?.series, range).map(p => ({ x: fromKey(p[0]), y: p[1] })) }], { invert: true, fmt: mmss, yfmt: mmss, head }), "", go)],
+};
+function pageChart(key, range) {
+  const list = RANGES.filter(([r]) => r >= 30); range = list.some(([r]) => r === range) ? range : 90;
+  openRange(CHARTS[key][0], range, list, () => CHARTS[key][1]("mx", range, ""), r => pageChart(key, r));
+}
+
+/* ================= sleep in detail ================= */
+const RATED = { EXCELLENT: ["מצוין", "var(--good)"], GOOD: ["טוב", "var(--good)"], FAIR: ["בינוני", "var(--warn)"], POOR: ["חלש", "var(--bad)"] };
+const bedMinute = s => { const m = +s.slice(11, 13) * 60 + +s.slice(14, 16); return m >= 720 ? m - 1440 : m; };
+/* Stages through the night: one row per stage. rows: [[from, to, "d"|"l"|"r"|"a"]], minutes from midnight */
+function nightChart(el, rows) {
+  if (!el) return;
+  const W = Math.max(240, el.clientWidth), rowH = 34, R = 52, T = 6, order = ["a", "r", "l", "d"], H = T + rowH * 4 + 22, iw = W - PAD.l - R, x0 = rows[0][0], x1 = rows[rows.length - 1][1];
+  const sx = m => PAD.l + (m - x0) / (x1 - x0) * iw, y = k => T + order.indexOf(k) * rowH + 6, of = k => STAGE.find(q => q[0] === k), h = rowH - 12;
+  let s = order.map(k => `<line x1="${PAD.l}" x2="${W - R}" y1="${y(k) + h / 2}" y2="${y(k) + h / 2}" style="stroke:var(--grid)"/><text x="${W - R + 8}" y="${y(k) + h / 2 + 4}">${of(k)[1]}</text>`).join("");
+  s += rows.slice(1).map((r, i) => { const a = y(rows[i][2]) + h / 2, b = y(r[2]) + h / 2; return r[0] - rows[i][1] > 5 ? "" : `<line x1="${sx(r[0])}" x2="${sx(r[0])}" y1="${a}" y2="${b}" style="stroke:var(--ink3);opacity:.45"/>`; }).join("");
+  s += rows.map(([a, b, k]) => { const w = Math.max(2, sx(b) - sx(a)); return `<rect x="${sx(a).toFixed(1)}" y="${y(k)}" width="${w.toFixed(1)}" height="${h}" rx="${Math.min(5, w / 2)}" style="fill:${of(k)[3]}"/>`; }).join("");
+  const step = x1 - x0 > 420 ? 120 : 60; for (let m = Math.ceil(x0 / step) * step; m <= x1; m += step) s += `<text x="${sx(m)}" y="${H - 5}" text-anchor="middle">${clock(m)}</text>`;
+  s += `<line class="hair" y1="${T}" y2="${T + rowH * 4}" style="stroke:var(--ink);opacity:0"/>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="שלבי השינה לאורך הלילה">${s}</svg>`;
+  const hair = el.querySelector(".hair"), mins = Array.from({ length: x1 - x0 + 1 }, (_, i) => x0 + i);
+  scrub(el, W, mins.map(sx), i => {
+    const m = mins[i], r = rows.find(q => m >= q[0] && m < q[1]) || rows.filter(q => q[0] <= m).pop(); hair.setAttribute("x1", sx(m)); hair.setAttribute("x2", sx(m)); hair.style.opacity = .6;
+    return [`${clock(m)}`, `${of(r[2])[1]} · \u2066${clock(r[0])}–${clock(r[1])}\u2069`];
+  }, () => { hair.style.opacity = 0; });
+}
+function pageSleep(range) {
+  range = RANGES.some(([r]) => r === range) ? range : 1;
+  const list = RANGES.map(([r, t]) => [r, r === 1 ? "לילה" : t]), again = r => pageSleep(r);
+  if (range > 1) return openRange("שינה", range, list, () => {
+    const days = S.days.filter(d => S.well[d].sleep != null && d > addDays(today(), -range)), w = days.map(d => S.well[d]), avg = a => { const v = a.filter(x => x != null); return v.length ? sum(v) / v.length : null; };
+    const g = days.map(d => S.garmin[d]).filter(x => x?.sleep_from && x.sleep_to), st = w.filter(x => x.deep_h != null || x.rem_h != null), need = METRICS.sleep.goal(), score = avg(w.map(x => x.ss));
+    const mean = STAGE.map(([k, name, f, c]) => [name, avg(st.map(x => x[f + "_h"])) || 0, c, 0, hhmm((avg(st.map(x => x[f + "_h"])) || 0) * 60)]);
+    return metricChart("mx", "sleep", range, "שעות שינה", `הקו המקווקו: הצורך שלך, ${n(hhmm(need * 60))}`, "")
+      + (days.length ? facts([[hhmm(avg(w.map(x => x.sleep)) * 60), `ממוצע ב-${days.length} לילות`], [score != null ? Math.round(score) : null, "ציון ממוצע"], [`${w.filter(x => x.sleep >= need).length}/${days.length}`, "לילות מעל הצורך"],
+        [g.length ? clock(Math.round(avg(g.map(x => bedMinute(x.sleep_from))))) : null, "הירדמות, בממוצע"], [g.length ? clock(Math.round(avg(g.map(x => +x.sleep_to.slice(11, 13) * 60 + +x.sleep_to.slice(14, 16))))) : null, "התעוררות, בממוצע"]]) : "")
+      + (st.length ? `<div class="card"><div class="ch-h"><div><h3>לילה ממוצע</h3><div class="note">לפי ${st.length} לילות עם פירוט שלבים</div></div></div>${stack(mean)}${keys(mean)}</div>` : "");
+  }, again);
+
+  const nights = S.days.filter(d => S.well[d].sleep != null), d = S.night || (S.day && nights.includes(S.day) ? S.day : nights[nights.length - 1]);
+  if (!d) return openRange("שינה", 1, list, () => '<div class="card"><div class="empty">עוד אין לילות עם נתוני שינה</div></div>', again);
+  S.night = d; const at = nights.indexOf(d), w = S.well[d], g = S.garmin[d] || {}, st = stagesOf(g), total = sum(st.map(x => x.h)), asleep = w.sleep, sl = S.data.intraday?.[d]?.sl;
+  const past = nights.slice(Math.max(0, at - 30), at).map(x => S.well[x].sleep), diff = past.length >= 5 ? Math.round((asleep - sum(past) / past.length) * 60) : null, need = g.sleep_need_min, miss = need ? Math.round(need - asleep * 60) : null;
+  openRange("שינה", 1, list, () => {
+    let h = pager(d === today() ? "הלילה" : `הלילה שלפני ${fromKey(d).toLocaleDateString("he-IL", { weekday: "long" })}`, `${fmtDM(fromKey(addDays(d, -1)))}–${fmtDM(fromKey(d))}`, at > 0, at < nights.length - 1, "out");
+    h += `<div class="card" style="margin-top:0">${mhead("moon", "var(--sleep)", "ישנת", hhmm(asleep * 60), "שעות", `${w.ss != null ? `ציון <b class="num">${w.ss}</b><br>` : ""}${g.sleep_from && g.sleep_to ? n(`${g.sleep_from.slice(11)}–${g.sleep_to.slice(11)}`) : ""}`)}
+      ${miss != null || diff != null ? `<div class="small mut" style="margin-top:8px;line-height:1.55">${[miss != null ? (miss > 5 ? `${hm(miss)} פחות מהצורך שלך (${n(hhmm(need))}).` : `הגעת לצורך שלך (${n(hhmm(need))}).`) : "", diff != null ? (Math.abs(diff) < 10 ? "כמו הממוצע שלך." : `${hm(Math.abs(diff))} ${diff > 0 ? "יותר" : "פחות"} מהממוצע שלך.`) : ""].filter(Boolean).join(" ")}</div>` : ""}</div>`;
+    if (sl?.length) h += `<div class="card"><div class="ch-h"><div><h3>מהלך הלילה</h3><div class="note">לגרור על הגרף כדי לראות כל דקה</div></div></div><div class="chart" id="cNight"></div></div>`;
+    if (sl?.length) S.after.push(() => nightChart($("cNight"), sl));
+    if (total) h += `<div class="sec"><h2>שלבי השינה</h2>${st.some(x => x.lo != null) ? "<span>המסגרת: הטווח המומלץ</span>" : ""}</div><div class="card" style="margin-top:0">${st.map(x => {
+      const pc = Math.round(x.h / (x.k === "a" ? total : asleep || total) * 100), scale = 80, r = x.lo != null && x.hi != null;
+      return `<div class="stg"><div class="r"><i style="background:${x.c}"></i><span class="nm">${x.name}</span><b class="num">${hhmm(x.h * 60)}</b><span class="pc num">${pc}%</span></div><div class="bar"><i style="width:${Math.min(100, pc / scale * 100)}%;background:${x.c}"></i>${r ? `<u style="left:${x.lo / scale * 100}%;width:${(Math.min(scale, x.hi) - x.lo) / scale * 100}%"></u>` : ""}</div>${r ? `<div class="rg">${pc < x.lo ? "מתחת לטווח" : pc > x.hi ? "מעל הטווח" : "בטווח"} המומלץ, ${n(`${Math.round(x.lo)}–${Math.round(x.hi)}%`)}</div>` : ""}</div>`; }).join("")}</div>`;
+    h += facts([[g.awake_h != null && asleep ? Math.round(asleep / (asleep + g.awake_h) * 100) + "%" : null, "מהלילה ישנת"], [g.awake_n, "התעוררויות"], [g.sleep_hr != null ? Math.round(g.sleep_hr) : null, "דופק ממוצע"], [g.sleep_resp != null ? Math.round(g.sleep_resp) : null, "נשימות בדקה"],
+      [g.sleep_stress != null ? Math.round(g.sleep_stress) : null, "סטרס בשינה"], [w.hrv != null ? `${Math.round(w.hrv)}<small>ms</small>` : null, "HRV"], [g.nap_h ? hhmm(g.nap_h * 60) : null, "תנומה ביום"]]);
+    const rated = [["total", "משך השינה"], ["deep", "שינה עמוקה"], ["rem", "REM"], ["light", "שינה קלה"], ["awake", "התעוררויות"], ["restless", "תזוזות"], ["stress", "סטרס"]].filter(([k]) => RATED[g["sq_" + k]]);
+    if (rated.length) h += `<div class="sec"><h2>ממה הציון בנוי</h2></div><div class="list">${rated.map(([k, t]) => { const [l, c] = RATED[g["sq_" + k]]; return `<div class="set"><span>${t}</span><span class="tag" style="--c:${c}"><i></i>${l}</span></div>`; }).join("")}</div>`;
+    return h;
+  }, again);
+  $("page").querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => { S.night = nights[at + Number(b.dataset.step)]; pageSleep(1); }));
 }
 
 /* ================= readiness ================= */
@@ -1017,7 +1218,7 @@ function viewReady() {
     return `<button class="fac" data-factor="${k}" aria-expanded="${op}"><div class="r"><span class="nm">${name}</span><span class="bar"><i style="width:${Math.max(3, f.v)}%;background:${tone(f.v)}"></i></span><b class="num">${f.v}</b></div>${op ? `<div class="det">${esc(factorText(k, f))} משקל בציון: ${w}%.</div>` : ""}</button>`;
   }).join("")}</div>${r.factors.load ? "" : '<div class="tiny mut" style="margin:10px 4px 0">עומס האימונים ייכנס לציון אחרי 14 ימים של אימונים עם השעון.</div>'}${feelHTML(r, isT)}`;
   const days = Array.from({ length: 14 }, (_, i) => addDays(today(), i - 13));
-  h += `<div class="sec"><h2>שבועיים אחרונים</h2></div>` + chartCard("cR", "ציון יומי", "", (el, head) => barChart(el, days.map(d => ({ x: fromKey(d), y: R[d]?.score ?? null, c: R[d] ? BANDS[R[d].band][1] : "" })), { name: "מוכנות", fmt: v => `${v}`, head, when: (x, p) => `${fmtShort(x)}${p.y != null ? " · " + BANDS[bandOf(p.y)][0] : ""}` }));
+  h += `<div class="sec"><h2>שבועיים אחרונים</h2></div>` + chartCard("cR", "ציון יומי", "", (el, head) => barChart(el, days.map(d => ({ x: fromKey(d), y: R[d]?.score ?? null, c: R[d] ? BANDS[R[d].band][1] : "" })), { name: "מוכנות", fmt: v => `${v}`, head, when: (x, p) => `${fmtShort(x)}${p.y != null ? " · " + BANDS[bandOf(p.y)][0] : ""}` }), "", "m/ready/30");
   if (r.factors.load) h += loadCard(r.factors.load);
   return h + metricChart("cHrv", "hrv", 30, "HRV לילי", "הרצועה היא הטווח הרגיל שלך. מתחתיה: סימן לעייפות") + metricChart("cRhr", "rhr", 30, "דופק במנוחה", "הרצועה היא הטווח הרגיל שלך. מעליה: סימן לעייפות");
 }
@@ -1086,11 +1287,19 @@ async function pageWorkout(key) {
     ${a.id ? `<a class="btn quiet" style="margin-top:16px" href="https://intervals.icu/activities/${esc(a.id)}" target="_blank" rel="noopener">פתיחה ב-Intervals ${ic("ext")}</a>` : ""}`, TABS.includes(S.tab) ? S.tab : "log");
   const st = (await loadStreams())[key], box = $("curves"); if (!box || !location.hash.includes(encodeURIComponent(key))) return;
   if (!st || !st.t) { box.innerHTML = ""; return; }
-  S.after = []; const xs = st.t.map(t => t / 60), pts = ys => xs.map((x, i) => ({ x, y: ys[i] })), o = { when: x => `דקה ${Math.round(x)}`, xlab: x => Math.round(x) + "′", xnum: true, table: false, gap: 6 };
-  const bike = a.sport === "B", speed = st.v && st.v.map(v => bike ? (v != null ? v * 3.6 : null) : v && v > 0.8 ? 1000 / v : null);
-  box.innerHTML = (st.hr ? chartCard("wHr", "דופק", "", (el, head) => lineChart(el, [{ name: "דופק", color: "var(--hr)", pts: pts(st.hr), area: true }], { ...o, fmt: v => String(Math.round(v)), head })) : "")
+  drawCurves(a, st, 0, 0);
+}
+/* The workout's curves. len = minutes on screen (0 = all of it), from = where the window starts */
+function drawCurves(a, st, from, len) {
+  const box = $("curves"), xs = st.t.map(t => t / 60), dur = xs[xs.length - 1], to = len ? from + len : dur, pts = ys => xs.map((x, i) => ({ x, y: ys[i] })).filter(p => p.x >= from && p.x <= to);
+  S.after = []; const o = { when: x => `זמן ${fmtTime(x * 60)}`, xlab: x => len && len < 10 ? fmtTime(x * 60) : Math.round(x) + "′", xnum: true, table: false, gap: 6 };
+  const bike = a.sport === "B", speed = st.v && st.v.map(v => bike ? (v != null ? v * 3.6 : null) : v && v > 0.8 ? 1000 / v : null), lens = [30, 15, 5].filter(l => l < dur * .8);
+  const bar = lens.length ? `<div class="card" style="padding-block:12px"><div class="chips win" style="margin:0">${[[0, "כל האימון"], ...lens.map(l => [l, `${l} דק׳`])].map(([l, t]) => `<button class="chip ${l === len ? "on" : ""}" data-len="${l}">${t}</button>`).join("")}</div>${len ? pager(`דקות ${n(`${Math.round(from)}–${Math.round(Math.min(to, dur))}`)}`, "", from > 0, to < dur) : ""}</div>` : "";
+  box.innerHTML = bar + (st.hr ? chartCard("wHr", "דופק", "", (el, head) => lineChart(el, [{ name: "דופק", color: "var(--hr)", pts: pts(st.hr), area: true }], { ...o, fmt: v => String(Math.round(v)), head })) : "")
     + (st.w ? chartCard("wW", "הספק", "", (el, head) => lineChart(el, [{ name: "הספק", color: "var(--kcal)", pts: pts(st.w), area: true }], { ...o, fmt: v => Math.round(v) + "W", yfmt: v => v, head })) : speed ? chartCard("wV", bike ? "מהירות" : "קצב", bike ? "" : "גבוה בגרף = מהיר יותר", (el, head) => lineChart(el, [{ name: "קצב", color: "var(--steps)", pts: pts(speed), area: bike }], { ...o, invert: !bike, fmt: v => bike ? v.toFixed(1) : mmss(v), yfmt: v => bike ? v : mmss(v), head })) : "");
   S.after.forEach(x => x()); S.after = [];
+  box.querySelectorAll("[data-len]").forEach(b => b.addEventListener("click", () => { const l = Number(b.dataset.len); drawCurves(a, st, l ? Math.min(from, Math.max(0, dur - l)) : 0, l); }));
+  box.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => drawCurves(a, st, Math.max(0, Math.min(dur - len, from + Number(b.dataset.step) * len)), len)));
 }
 function compareHTML(a) {
   if (a.sport !== "R" || !a.cat || !a.hr) return "";
@@ -1102,22 +1311,18 @@ function compareHTML(a) {
 /* ================= trends ================= */
 function viewTrends() {
   const seg = [["rec", "גוף"], ["fit", "כושר"], ["perf", "ביצועים"]], P = S.data.perf || {}, from = addDays(today(), -S.range), T = P.predict?.times;
-  let h = header("מגמות", "לגרור על גרף כדי לראות כל יום") + `<div class="seg" role="tablist">${seg.map(([k, t]) => `<button data-seg="${k}" role="tab" aria-selected="${S.seg === k}" class="${S.seg === k ? "on" : ""}">${t}</button>`).join("")}</div>
+  let h = header("מגמות", "גרירה: ערך. נגיעה: טווחי זמן") + `<div class="seg" role="tablist">${seg.map(([k, t]) => `<button data-seg="${k}" role="tab" aria-selected="${S.seg === k}" class="${S.seg === k ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="chips">${[[30, "30 יום"], [90, "3 חודשים"], [365, "שנה"]].map(([r, t]) => `<button class="chip ${S.range === r ? "on" : ""}" data-range="${r}">${t}</button>`).join("")}</div>`;
   if (S.seg === "rec") return h + metricChart("t1", "sleep", S.range) + metricChart("t2", "hrv", S.range, "HRV לילי", "הרצועה: הטווח הרגיל שלך") + metricChart("t3", "rhr", S.range, "דופק במנוחה", "הרצועה: הטווח הרגיל שלך") + metricChart("t4", "bb", S.range) + metricChart("t5", "stress", S.range, "סטרס ממוצע", "הרצועה: הטווח הרגיל שלך") + metricChart("t6", "steps", S.range) + metricChart("t7", "kcal", S.range);
   if (S.seg === "fit") {
-    const days = S.days.filter(d => d >= from && (!S.data.load_since || d >= S.data.load_since)), pts = k => days.map(d => ({ x: fromKey(d), y: S.well[d][k] ?? null })), n0 = loadDays();
-    const R = S.data.readiness || {}, rd = Object.keys(R).filter(d => d >= from).sort(), nW = Math.max(6, Math.ceil(S.range / 7)), weeks = Array.from({ length: Math.min(52, nW) }, (_, i) => weekStats(Math.min(52, nW) - 1 - i));
-    return h + chartCard("f1", "כושר ועייפות", n0 < 42 ? `הכושר עוד נבנה: ${n0} מתוך 42 ימים. עד אז הקו עולה גם באימון קבוע` : "כושר: עומס ב-6 שבועות. עייפות: בשבוע האחרון", (el, head) => lineChart(el, [{ name: "עייפות", color: "var(--steps)", pts: pts("atl") }, { name: "כושר", color: "var(--bb)", pts: pts("ctl"), area: true }], { fmt: v => String(Math.round(v)), head, zero: true }), `<div class="keys"><span><i style="background:var(--bb)"></i>כושר</span><span><i style="background:var(--steps)"></i>עייפות</span></div>`)
-      + chartCard("f2", "עומס שבועי", "", (el, head) => barChart(el, weeks.map(w => ({ x: w.start, y: Math.round(w.load) })), { name: "עומס", color: "var(--kcal)", pick: weeks.length - (weeks[weeks.length - 1].load ? 1 : 2), fmt: nf, head, when: x => `שבוע ${fmtDM(x)}` }))
-      + chartCard("f3", "מוכנות", "", (el, head) => lineChart(el, [{ name: "מוכנות", color: "var(--good)", pts: rd.map(d => ({ x: fromKey(d), y: R[d].score })), area: true }], { fmt: v => String(Math.round(v)), head })) + easyHard();
+    const R = S.data.readiness || {}, rd = Object.keys(R).filter(d => d >= from).sort();
+    return h + CHARTS.fit[1]("f1", S.range, `m/fit/${S.range}`) + CHARTS.load[1]("f2", S.range, `m/load/${S.range}`)
+      + chartCard("f3", "מוכנות", "", (el, head) => lineChart(el, [{ name: "מוכנות", color: "var(--good)", pts: rd.map(d => ({ x: fromKey(d), y: R[d].score })), area: true }], { fmt: v => String(Math.round(v)), head }), "", `m/ready/${S.range}`) + easyHard();
   }
   if (T) h += `<div class="card"><div class="ch-h"><div><h3>תחזית זמנים</h3><div class="note">לפי ${P.predict.n} ריצות ב-6 השבועות האחרונים, ${n("VDOT " + P.predict.vdot)}</div></div></div><div class="facts" style="grid-template-columns:1fr 1fr;margin-top:14px">${[["5 ק״מ", T["5k"], 5], ["10 ק״מ", T["10k"], 10], ["חצי מרתון", T.half, 21.0975], ["מרתון", T.marathon, 42.195]].map(([l, t, k]) => `<div class="fact"><b class="num">${fmtTime(t)}</b>${l} · ${n(fmtTime(t / k))} לק״מ</div>`).join("")}</div></div>`;
   else h += `<div class="notice">${ic("R")}<div><b>תחזית זמני מרוץ</b><span class="mut">תופיע אחרי 3 ריצות רציפות של 20 דקות ומעלה עם דופק${P.predict?.n ? ` (יש ${P.predict.n})` : ""}.</span></div></div>`;
   if (S.paces) h += `<div class="card"><div class="ch-h"><div><h3>קצבי האימון שלך</h3><div class="note">נגזרים מהתחזית. משמשים גם בשליחת אימון</div></div></div><div style="margin-top:6px">${[["E", "קל", 2], ["M", "מרתון", 3], ["T", "סף / טמפו", 4], ["I", "אינטרוולים", 5], ["R", "חזרות קצרות", 5]].map(([k, t, z]) => `<div class="step"><i class="z" style="background:var(--z${z})"></i><div class="mid"><b>${t}</b></div><b class="num" style="font-size:17px">${mmss(S.paces[k][0])}–${mmss(S.paces[k][1])}</b></div>`).join("")}</div></div>`;
-  const pr = (P.predict?.series || []).filter(p => p[0] >= from), ef = (P.eff?.series || []).filter(p => p[0] >= from);
-  h += chartCard("p1", "תחזית 10 ק״מ", "גבוה בגרף = מהיר יותר", (el, head) => lineChart(el, [{ name: "10 ק״מ", color: "var(--bb)", pts: pr.map(p => ({ x: fromKey(p[0]), y: p[2] })) }], { invert: true, fmt: fmtTime, yfmt: fmtTime, head }));
-  h += chartCard("p2", "קצב באותו דופק", P.eff ? `ריצות קלות בדופק ${P.eff.ref_hr}. גבוה בגרף = יעיל יותר` : "צריך כמה שבועות של ריצות קלות", (el, head) => lineChart(el, [{ name: "קצב", color: "var(--im)", pts: ef.map(p => ({ x: fromKey(p[0]), y: p[1] })) }], { invert: true, fmt: mmss, yfmt: mmss, head }));
+  h += CHARTS.p10[1]("p1", S.range, `m/p10/${S.range}`) + CHARTS.eff[1]("p2", S.range, `m/eff/${S.range}`);
   const runs = S.acts.filter(a => a.sport === "R" && a.km && paceSec(a.pace)), best = km => runs.filter(a => a.km >= km).sort((x, y) => paceSec(x.pace) - paceSec(y.pace))[0], long = runs.slice().sort((x, y) => y.km - x.km)[0];
   const rec = [["הכי מהיר, 5 ק״מ ומעלה", best(5), a => a.pace], ["הכי מהיר, 10 ק״מ ומעלה", best(10), a => a.pace], ["הכי מהיר, חצי מרתון ומעלה", best(21.1), a => a.pace], ["הכי ארוך", long, a => a.km.toFixed(1)]].filter(r => r[1]);
   return h + (rec.length ? `<div class="sec"><h2>שיאים</h2></div><div class="list">${rec.map(([l, a, f]) => `<button class="item" data-act="${esc(a.key)}"><div class="mid"><div class="t">${l}</div><div class="s">${a.date.toLocaleDateString("he-IL", { day: "numeric", month: "short", year: "numeric" })}</div></div><div class="end"><b class="num">${f(a)}</b>${l.startsWith("הכי ארוך") ? "ק״מ" : "לק״מ"}</div></button>`).join("")}</div>` : "");

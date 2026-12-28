@@ -184,7 +184,7 @@ details.tbl { margin-top: 4px; font-size: 12px; color: var(--ink3); } details.tb
 #page { position: fixed; inset: 0; background: var(--bg); overflow-y: auto; z-index: 20; padding: calc(var(--safe-t) + 8px) 16px calc(var(--safe-b) + 28px); animation: rise .22s ease; -webkit-overflow-scrolling: touch; } #page > div { max-width: 560px; margin: 0 auto; }
 .bar-t { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; } .bar-t h1 { font-size: 22px; font-weight: 850; letter-spacing: -.4px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 8px; } .fact { font-size: 12px; color: var(--ink2); min-width: 0; } .fact b { display: block; color: var(--ink); font-size: 21px; font-weight: 800; letter-spacing: -.4px; white-space: nowrap; } .fact b small { font-size: 12px; color: var(--ink2); font-weight: 600; margin-inline-start: 3px; }
-.wtext { width: 100%; min-height: 104px; resize: vertical; border-radius: 20px; border: 1px solid var(--line); background: var(--card); padding: 15px 16px; font-size: 17px; line-height: 1.5; outline: none; } .wtext:focus { border-color: var(--track); }
+.wtext { width: 100%; min-height: 136px; resize: vertical; border-radius: 20px; border: 1px solid var(--line); background: var(--card); padding: 15px 16px; font-size: 17px; line-height: 1.5; outline: none; } .wtext:focus { border-color: var(--track); }
 .step { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); } .step:last-child { border-bottom: 0; } .step .z { width: 6px; align-self: stretch; border-radius: 3px; min-height: 38px; }
 .step .mid { flex: 1; min-width: 0; } .step .mid b { font-size: 17px; font-weight: 800; } .step .mid div { font-size: 13px; color: var(--ink2); }
 .pm { display: flex; gap: 6px; } .pm button { width: 40px; height: 40px; border-radius: 13px; background: var(--raise); font-size: 20px; font-weight: 700; text-align: center; color: var(--ink); }
@@ -224,167 +224,349 @@ details.tbl { margin-top: 4px; font-size: 12px; color: var(--ink3); } details.tb
 "use strict";
 /* WORKOUT-START (pure functions, tested by sync/test_workout.js) */
 const Workout = (() => {
-  const LET = "א-תa-z";
-  const REC = "מנוחה|התאוששות|הליכה|ג'וג|rest|recovery|walk|jog|off";
-  const WARM = "חימום|warm";
-  const COOL = "שחרור|קירור|cool";
-  const reRec = new RegExp(REC), reWarm = new RegExp(WARM), reCool = new RegExp(COOL);
+  /* ---- reading free text ----
+     1. normalize: spelling variants, number words, "5 minutes per km"
+     2. scan: the text becomes an ordered list of tokens (amounts, counts, targets, words, separators)
+     3. attach: every word or target goes to the amount it describes
+     4. build: amounts become steps and repeats; what was filled in or not understood is said in `warns` */
+  const LET = "א-תa-z", PRE = "(?:ו|ש|כש)?(?:[בהלמכ]|מה|בה)?-?", B0 = `(?<![${LET}])`, B1 = `(?![${LET}'])`;
+  const UNIT = { אפס: 0, אחת: 1, אחד: 1, שתיים: 2, שתים: 2, שניים: 2, שנים: 2, שתי: 2, שני: 2, שלוש: 3, שלושה: 3, שלושת: 3, ארבע: 4, ארבעה: 4, ארבעת: 4, חמש: 5, חמישה: 5, חמשה: 5, חמשת: 5, חמישת: 5, שש: 6, שישה: 6, ששה: 6, ששת: 6, שבע: 7, שבעה: 7, שבעת: 7, שמונה: 8, שמונת: 8, תשע: 9, תשעה: 9, תשעת: 9, עשר: 10, עשרה: 10, עשרת: 10,
+    עשרים: 20, שלושים: 30, ארבעים: 40, חמישים: 50, שישים: 60, ששים: 60, שבעים: 70, שמונים: 80, תשעים: 90, מאה: 100, מאתיים: 200, אלף: 1000, אלפיים: 2000 };
+  const NUMW = Object.keys(UNIT).sort((a, b) => b.length - a.length).join("|");
+  const reNum = new RegExp(`${B0}([ובלכשהמ]{0,2})(${NUMW})(?:\\s+(עשרה?|מאות|אלפים))?(?:\\s+ו(${NUMW}))?(?![${LET}])`, "g");
 
   function normalize(t) {
     return " " + t.toLowerCase()
-      .replace(/[׳’‘′`´]/g, "'").replace(/[״“”″]/g, '"').replace(/''/g, '"')
-      .replace(/[–—־]/g, "-").replace(/[×*]/g, "x")
-      .replace(/(\d),(\d{3})(?!\d)/g, "$1$2").replace(/(\d),(\d)(?=\s*(?:ק"?מ|km))/g, "$1.$2")
-      .replace(/\s*(?:דק'?\s*לק"?מ|לק"?מ|ל-?\s?קילומטר|\/\s*ק"?מ|\/\s*km|per km|min\/km)/g, "§")
-      .replace(/\(([^()]*)\)/g, (_, x) => " " + x.replace(/[,;+\n]/g, " / ") + " ") + " ";
+      .replace(/[\u0591-\u05c7\u200e\u200f\u2066-\u2069]/g, "").replace(/[׳’‘′`´]/g, "'").replace(/[״“”″]/g, '"').replace(/''/g, '"')
+      .replace(/[–—־]/g, "-").replace(/[×*]/g, "x").replace(/ק\.מ\.?|ק'מ/g, 'ק"מ').replace(/ק"מ'?ים/g, 'ק"מ').replace(/קילומטרים?|קילומטרז'?/g, "קילומטר").replace(/(\d)\s*קילו(?![א-ת])/g, "$1 קילומטר")
+      .replace(/(\d),(\d{3})(?!\d)/g, "$1$2").replace(/(\d),(\d)(?=\s*(?:ק"?מ|קילומטר|km))/g, "$1.$2")
+      .replace(/(?:בשעה\s*)\d{1,2}(?::\d{2})?/g, " ").replace(/ב-?\s*\d{1,2}(?::\d{2})?\s*(?=בבוקר|בערב|בצהריים)/g, " ")
+      .replace(/(קילומטר|דקה|שעה) אח[דת](?![א-ת])/g, "1 $1").replace(/(?<![א-ת])פעם אחת(?![א-ת])/g, " ")
+      .replace(/שלושת רבעי שעה/g, "45 דקות").replace(/(?<![א-ת])רבע שעה/g, "15 דקות").replace(/ו?רבע שעה/g, "ו15 דקות")
+      .replace(/(?<=יום )(?:ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)|(?<![א-ת])ביום\s/g, " ")
+      .replace(reNum, (m, pre, a, mul, plus) => {
+        let v = UNIT[a];
+        if (mul) { if (v > 10) return m; v = mul === "מאות" ? v * 100 : mul === "אלפים" ? v * 1000 : v < 10 ? v + 10 : v; }
+        let rest = "";
+        if (plus) { const p = UNIT[plus]; if (v >= 20 && p < v && !(v < 100 && p >= 10)) v += p; else rest = " ו" + p; }
+        return `${pre}${v}${rest}`;
+      })
+      .replace(/(\d{1,2})\s*(?:דקות|דקה|דק'?|min(?:utes)?)?\s*(?:ו-?\s*(\d{1,2}|חצי)\s*(?:שניות|שנ'?)?)?\s*(?:ל-?\s?קילומטר|ל-?\s?ק"?מ|לכל קילומטר|per km|per kilometer|\/\s*ק"?מ|\/\s*km)/g, (m, a, b, at, all) => /:\s*$/.test(all.slice(0, at)) || Number(a) > 12 ? m : `${a}:${b === "חצי" ? "30" : (b || "0").padStart(2, "0")}§`)
+      .replace(/(?<![א-ת])(ב-?|קצב (?:של )?)([3-7]) וחצי(?!\s*(?:דק|שע|קיל|ק"))/g, "$1$2:30")
+      .replace(/\s*(?:דק'?\s*לק"?מ|(?<![א-ת])לק"?מ|(?<![א-ת])ל-?\s?קילומטר|\/\s*ק"?מ|\/\s*km|per km|min\/km)/g, "§")
+      .replace(/(קצב|pace|@)(\s*(?:של|סביב|בערך|about|around|of)?\s*)(\d)\.(\d{2})(?!\d)/g, "$1$2$3:$4") + " ";
   }
-  const segments = t => t.split(/[\n;+]|,|\.(?=\s)|\s(?:ואז|ואחר כך|אחר כך|ואחרי זה|ולאחר מכן|then)\s/).map(s => " " + s.trim() + " ").filter(s => s.trim());
 
-  /* Find every number with a meaning. Matched text is blanked so nothing is read twice. */
+  const WORDS = {
+    warm: "חימום|להתחמם|warm(?:[- ]?up)?", cool: "שחרור|קירור|להתקרר|cool(?:[- ]?down)?",
+    rec: "מנוחה|מנוחות|לנוח|נוח ביניהם|התאוששות|הליכה|ללכת|תלך|לך|אלך|הולכים|ג'וג|ג'וגינג|הפסקה|הפסקות|ירידה|לרדת|מתיחות|rest(?:ing)?|recovery|recover|walk(?:ing)?|jog(?:ging)?|off|downhill|stretch(?:ing)?",
+    run: "ריצה|ריצת|לרוץ|תרוץ|רוץ|ארוץ|רצים|run(?:ning)?",
+    strides: "האצה|האצות|strides?",
+    veasy: "קל מאוד|קלה מאוד|קלה? ממש|very easy",
+    easy: "קל|קלה|קלים|קלות|קליל|קלילה|נינוח|נינוחה|רגוע|רגועה|בנחת|נוח|נוחה|לאט|איטי|איטית|בסיס|easy|slow|relaxed",
+    half: "קצב (?:של )?חצי מרתון|half[- ]marathon pace|hm pace", mar: "קצב (?:של )?מרתון|marathon pace|marathon",
+    k10: `קצב (?:של )?(?:מרוץ )?10\\s?(?:קילומטר|ק"?מ|k|km)|10k pace`, k5: `קצב (?:של )?(?:מרוץ )?5\\s?(?:קילומטר|ק"?מ|k|km)|5k pace`,
+    thr: "סף|threshold", tempo: "טמפו|tempo",
+    up: "עלייה|עליה|עליות|בעלייה|גבעה|גבעות|uphill|hills?",
+    fast: "מהר|מהיר|מהירה|מהירים|מהירות|חזק|חזקה|חזקים|עצים|עצימה|בעצימות גבוהה|ספרינט|ספרינטים|אינטרוול|אינטרוולים|אינטרוולי|מקסימום|fast|hard|sprints?|intervals?",
+    long: "ארוכה|ארוך|long", fartlek: "פארטלק|פרטלק|fartlek", pyramid: "פירמידה|סולם|pyramid|ladder", prog: "מתגברת|מתגבר|פרוגרסיבית|פרוגרסיבי|נגטיב|progressive|progression",
+  };
+  const ROLES = ["warm", "cool", "rec"], INTS = ["veasy", "easy", "half", "mar", "k10", "k5", "thr", "tempo", "up", "fast", "long"];
+
   function scan(src) {
     let w = src; const toks = [];
     const take = (re, fn) => {
-      w = w.replace(new RegExp(re.source, "g"), (...a) => {
-        const at = a[a.length - 2], m = a[0]; const lead = m.length - m.trimStart().length;
-        const tok = fn(a, at); if (!tok) return m;
-        toks.push({ ...tok, i: at + lead, j: at + m.trimEnd().length }); return "\u0001".repeat(m.length);
+      w = w.replace(new RegExp(re.source ?? re, "g"), (...a) => {
+        const at = a[a.length - 2], m = a[0], tok = fn(a, at); if (!tok) return m;
+        const lead = m.trim() ? m.length - m.trimStart().length : 0;
+        toks.push({ ...tok, i: at + lead, j: at + (m.trimEnd().length || m.length) }); return "\u0001".repeat(m.length);
       });
     };
-    const secs = (a, b) => Number(a) * 60 + Number(b);
-    const mean = (a, b) => a ? (Number(a) + Number(b)) / 2 : Number(b);
-    const end = `(?![${LET}])`;
-    take(/(\d{1,2}):(\d{2})\s*(?:-|עד|to)\s*(\d{1,2}):(\d{2})\s*§?/, a => ({ k: "pace", lo: Math.min(secs(a[1], a[2]), secs(a[3], a[4])), hi: Math.max(secs(a[1], a[2]), secs(a[3], a[4])) }));
+    const word = (k, extra) => take(`${B0}${PRE}(?:${WORDS[k]})${B1}`, a => ({ k: ROLES.includes(k) ? "role" : INTS.includes(k) ? "int" : k, v: k, w: a[0], ...extra }));
+    const secs = (a, b) => Number(a) * 60 + Number(b), mean = (a, b) => a ? (Number(a) + Number(b)) / 2 : Number(b);
+    const KM = 'קילומטר|ק"מ|קמ|km|k', M = "מטרים|מטר|מ'|mtr|meters?|metres?", MIN = "דקות|דקה|דק'|דק|minutes?|mins?|min|'", SEC = 'שניות|שנייה|שניה|שנ\'|שנ|seconds?|secs?|sec|s|"', HR = "שעות|שעה|hours?|hrs?|hr|h", E1 = `(?![${LET}])`;
+    const amt = (v, u) => u === "km" ? { k: "amt", m: Math.round(v * 1000) } : u === "m" ? { k: "amt", m: v } : { k: "amt", sec: Math.round(v * (u === "h" ? 3600 : u === "min" ? 60 : 1)), u: { h: 3, min: 2, s: 1 }[u] };
+    const uOf = x => new RegExp(`^(?:${KM})$`).test(x) ? "km" : new RegExp(`^(?:${M})$`).test(x) ? "m" : new RegExp(`^(?:${MIN})$`).test(x) ? "min" : "s";
+
+    // targets
+    take(/(\d{1,2}):(\d{2})\s*§?\s*(?:-|עד|to)\s*(\d{1,2}):(\d{2})\s*§?/, a => ({ k: "pace", lo: Math.min(secs(a[1], a[2]), secs(a[3], a[4])), hi: Math.max(secs(a[1], a[2]), secs(a[3], a[4])) }));
     take(/(\d{1,2}):(\d{2})\s*§/, a => ({ k: "pace", lo: secs(a[1], a[2]), hi: secs(a[1], a[2]) }));
-    take(new RegExp(`(\\d{1,2}):(\\d{2})\\s*(?:דקות|דק'|דק|min)${end}`), a => ({ k: "dur", sec: secs(a[1], a[2]) }));
+    take(`(\\d{1,2}):(\\d{2})\\s*(?:דקות|דק'|דק|min)${E1}`, a => ({ k: "amt", sec: secs(a[1], a[2]) }));
     take(/(\d{1,2}):(\d{2})/, a => ({ k: "mss", sec: secs(a[1], a[2]) }));
-    take(/דופק\s*(?:של\s*)?(\d{2,3})(?:\s*(?:-|עד)\s*(\d{2,3}))?/, a => ({ k: "hr", lo: +a[1], hi: +(a[2] || a[1]) }));
-    take(/(\d{2,3})\s*(?:-|עד)\s*(\d{2,3})\s*(?:bpm|פעימות)/, a => ({ k: "hr", lo: +a[1], hi: +a[2] }));
-    take(/(?:אזור|אזורים|זון|zone|z)\s*-?([1-5])(?:\s*(?:-|עד)\s*z?([1-5]))?(?!\d)/, a => ({ k: "z", lo: +a[1], hi: +(a[2] || a[1]) }));
-    take(/(\d{1,2})\s*(?:x\s*)?(?:האצות|strides?)/, a => ({ k: "strides", n: +a[1] }));
-    take(/(\d{3,5})\s*(?:מטר|מ'|m)?\s*x\s*(\d{1,2})(?!\d)/, a => ({ k: "repdist", n: +a[2], m: +a[1] }));
-    take(/(\d{1,2})\s*x/, a => ({ k: "reps", n: +a[1] }));
-    take(/(\d{1,2})\s*(?:חזרות|פעמים|סטים|אינטרוולים|reps|sets|times|intervals)(?:\s*(?:של|of|:))?/, a => ({ k: "reps", n: +a[1] }));
-    take(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(?:שעות|שעה|hours?|hrs?|hr|h)(?=${end}|\\d)`), a => ({ k: "dur", sec: a[1] * 3600, u: 3 }));
-    take(new RegExp(`(?:(\\d+)\\s*-\\s*)?(\\d+(?:\\.\\d+)?)\\s*(?:קילומטרים|קילומטר|ק"מ|קמ|km|k)${end}`), a => ({ k: "dist", m: Math.round(mean(a[1], a[2]) * 1000) }));
-    take(new RegExp(`(\\d{2,5})\\s*(?:מטרים|מטר|מ'|mtr|meters?|metres?)${end}`), a => ({ k: "dist", m: +a[1] }));
-    take(new RegExp(`(?:(\\d+)\\s*-\\s*)?(\\d+(?:\\.\\d+)?)\\s*(?:דקות|דקה|דק'|דק|minutes?|mins?|min|')(?=${end}|\\d)`), a => ({ k: "dur", sec: Math.round(mean(a[1], a[2]) * 60), u: 2 }));
-    take(new RegExp(`(\\d+)\\s*(?:שניות|שנייה|שניה|שנ'|שנ|seconds?|secs?|sec|s|")${end}`), a => ({ k: "dur", sec: +a[1], u: 1 }));
-    take(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*m(?=${end}|\\d)`), a => a[1] >= 100 ? { k: "dist", m: +a[1] } : { k: "dur", sec: a[1] * 60, u: 2 });
-    const words = [["שלושת רבעי שעה", 2700], ["שעה וחצי", 5400], ["שעה ורבע", 4500], ["חצי שעה", 1800], ["רבע שעה", 900], ["שעתיים", 7200], ["שעה", 3600],
-      ["שתי דקות", 120], ["דקותיים", 120], ["דקה וחצי", 90], ["חצי דקה", 30], ["דקה", 60]];
-    for (const [t, s] of words) take(new RegExp(t + end), () => ({ k: "dur", sec: s }));
+    for (const k of ["half", "k10", "k5", "mar"]) word(k);
+    take(/(?:קצב|pace|@)\s*(?:של|סביב|בערך|about|around|of)?\s*([3-9])(?![\d.:])(?!\s*(?:x|פעמים|חזרות))/, a => ({ k: "pace", lo: a[1] * 60, hi: a[1] * 60 }));
+    take(/דופק\s*(?:של\s*|סביב\s*)?(?:מתחת ל|לא מעל|עד|מקסימום|under|max)-?\s*(\d{2,3})/, a => ({ k: "hr", lo: a[1] - 20, hi: +a[1] }));
+    take(/(?:דופק|hr)\s*(?:של\s*|סביב\s*|בין\s*)?(\d{2,3})(?:\s*(?:-|עד|ל-?)\s*(\d{2,3}))?/, a => ({ k: "hr", lo: +a[1], hi: +(a[2] || a[1]) }));
+    take(/(\d{2,3})\s*(?:-|עד)\s*(\d{2,3})\s*(?:bpm|פעימות|דופק)/, a => ({ k: "hr", lo: +a[1], hi: +a[2] }));
+    take(/(?:אזורי|אזורים|אזור|איזור|זון|zone|z)\s*(?:דופק\s*)?-?([1-5])(?:\s*(?:-|עד|to)\s*z?([1-5]))?(?!\d)/, a => ({ k: "z", lo: +a[1], hi: +(a[2] || a[1]) }));
+
+    // 1-2-3-2-1 minutes · 200 400 800 400 200 · 30/30
+    take(`(\\d+(?:\\s*[-,/]\\s*\\d+){2,})\\s*(${KM}|${M}|${MIN}|${SEC})${E1}`, a => ({ k: "amt", seq: a[1].match(/\d+/g).map(v => amt(+v, uOf(a[2]))) }));
+    take(/([1-9]\d{2,3}(?:\s*[-,/]?\s+[1-9]\d{2,3}|\s*[-,/]\s*[1-9]\d{2,3}){2,})(?!\d)/, a => ({ k: "amt", seq: a[1].match(/\d+/g).map(v => amt(+v, "m")) }));
+    if (new RegExp(WORDS.pyramid).test(src)) take(/(\d(?:\s*[-,/]\s*\d){2,})(?!\d)/, a => ({ k: "amt", seq: a[1].match(/\d+/g).map(v => amt(+v, "min")) }));
+    take(`(\\d{2,3})\\s*\\/\\s*(\\d{2,3})(?!\\d)(?:\\s*(?:שניות|שנ'?|sec|s)${E1})?`, a => ({ k: "amt", sec: +a[1], u: 0, onoff: +a[2] }));
+
+    // counts
+    take(`(\\d{1,2})\\s*(?:x\\s*)?(?=(?:האצות|האצה|strides?)${E1})`, a => ({ k: "reps", n: +a[1] }));
+    take(`(?<!\\d)(\\d{3,5}|\\d+(?:\\.\\d+)?\\s*(?:${KM}|${M}|${MIN}|${SEC}))\\s*x\\s*(\\d{1,2})(?![\\d.])(?!\\s*(?:${KM}|${M}|${MIN}|${SEC})${E1})`, a => {
+      const q = a[1].match(/^([\d.]+)\s*(.*)$/); return { ...amt(+q[1], q[2] ? uOf(q[2]) : "m"), reps: +a[2] }; });
+    take(/(?<![\d.])(\d{1,2})\s*x/, a => ({ k: "reps", n: +a[1] }));
+    take(/(?<![\d.])(\d{1,2})\s*על\s*(?=\d|קילומטר)/, a => ({ k: "reps", n: +a[1] }));
+    take(/(?:כפול|x)\s*(\d{1,2})(?!\d)(?:\s*פעמים)?/, a => ({ k: "reps", n: +a[1], post: 1 }));
+    take(`(?<![\\d.])(\\d{1,2})\\s*(חזרות|חזרה|פעמים|סטים|סבבים|סיבובים|מקטעים|קטעים|אינטרוולים|ספרינטים|עליות|reps|sets|times|intervals|repeats)(?:\\s*(?:של|of|:))?${E1}`, a => ({ k: "reps", n: +a[1], hard: /אינטרוול|ספרינט|interval/.test(a[2]), up: a[2] === "עליות", sets: /סט|set/.test(a[2]) }));
+    take(`${B0}פעמיים${E1}`, () => ({ k: "reps", n: 2 }));
+
+    // the last / first part of a run
+    take(`${B0}${PRE}(?:(\\d+(?:\\.\\d+)?)\\s*)?(${KM}|דקות|דקה)?\\s*ה?(אחרו|ראשו)(?:ן|נים|נות|נה)${E1}`, a => a[1] || a[2] ? { k: "amt", part: a[3] === "אחרו" ? "last" : "first", ...(a[2] ? amt(+(a[1] || 1), uOf(a[2])) : { bare: +a[1] }), k: "amt" } : null);
+
+    // amounts
+    take(`(\\d+(?:\\.\\d+)?)\\s*(?:miles?|mi|מיילים|מייל)${E1}`, a => amt(Math.round(a[1] * 1609), "m"));
+    take(/(?<![א-ת])(?:ש?מתוכם|ש?מתוכן|ש?מתוכה|of which)(?![א-ת])/, () => ({ k: "of" }));
+    take(`(\\d+(?:\\.\\d+)?)\\s*(?:${HR})(?=${E1}|\\d)`, a => amt(+a[1], "h"));
+    take(`(?:(\\d+(?:\\.\\d+)?)\\s*-\\s*)?(\\d+(?:\\.\\d+)?)\\s*(?:${KM})(\\s*וחצי)?${E1}`, a => amt(mean(a[1], a[2]) + (a[3] ? 0.5 : 0), "km"));
+    take(`(\\d{2,5})\\s*(?:${M})${E1}`, a => amt(+a[1], "m"));
+    take(`(?:(\\d+)\\s*-\\s*)?(\\d+(?:\\.\\d+)?)\\s*(?:${MIN})(\\s*וחצי)?(?=${E1}|\\d)`, a => amt(mean(a[1], a[2]) + (a[3] ? 0.5 : 0), "min"));
+    take(`(\\d+)\\s*(?:${SEC})${E1}`, a => amt(+a[1], "s"));
+    take(`(\\d+(?:\\.\\d+)?)\\s*m(?=${E1}|\\d)`, a => a[1] >= 100 ? amt(+a[1], "m") : amt(+a[1], "min"));
+    for (const [t, v, u] of [["שעתיים וחצי", 2.5, "h"], ["שעתיים", 2, "h"], ["שעה וחצי", 1.5, "h"], ["שעה ורבע", 1.25, "h"], ["חצי שעה", .5, "h"], ["שעה", 1, "h"], ["דקותיים וחצי", 2.5, "min"], ["דקותיים|דקתיים", 2, "min"], ["דקה וחצי", 1.5, "min"], ["חצי דקה", .5, "min"], ["דקה|minute", 1, "min"],
+      ["קילומטר וחצי", 1.5, "km"], ["חצי (?:קילומטר|ק\"מ|קמ)", .5, "km"], ["חצי מרתון|half marathon", 21.1, "km"], ["מרתון", 42.2, "km"], ["(?:קילומטר|ק\"מ|km)", 1, "km"]])
+      take(`${B0}${PRE}(?:${t})${E1}`, () => amt(v, u));
+
+    // words and separators
+    take(`${B0}(?:ריצת התאוששות|recovery run)${E1}`, () => ({ k: "run", v: "run" }));
+    take(`${B0}${PRE}(?:ביניהם|ביניהן|בינהם|בינהן|בין (?:ה)?(?:חזרות|חזרה לחזרה|אינטרוולים|אחד לשני)|in between|between)${E1}`, () => ({ k: "btw" }));
+    take(`${B0}${PRE}(?:בין (?:ה)?(?:סטים|סט לסט|סבבים)|between sets)${E1}`, () => ({ k: "btw", sets: 1 }));
+    take(`${B0}ו?(?:ואז|אז|אחר כך|אחרי זה|אחרי כן|לאחר מכן|בסוף|לבסוף|לסיום|לסיים|תסיים|נסיים|אסיים|then|finally|finish(?: with)?)${E1}`, () => ({ k: "sep", hard: 1 }));
+    take(/[\n;+]|\.(?!\d)/, () => ({ k: "sep", hard: 1 })); take(/,/, () => ({ k: "sep" }));
+    take(/\(/, () => ({ k: "po" })); take(/\)/, () => ({ k: "pc" }));
+    for (const k of ["warm", "cool", "veasy", "fartlek", "pyramid", "prog", "strides", "rec", "run", "tempo", "thr", "up", "fast", "easy", "long"]) word(k);
     toks.sort((a, b) => a.i - b.i);
-    // "5x1000", "5x3", "חימום 10": a bare number right after a count or a warm-up word
-    const bare = new RegExp(`(\\d+(?:\\.\\d+)?)`, "g"); let m;
-    while ((m = bare.exec(w))) {
-      const before = src.slice(0, m.index), prev = toks.filter(t => t.j <= m.index).pop();
-      const afterReps = prev && prev.k === "reps" && !src.slice(prev.j, m.index).trim();
-      if (!afterReps && !new RegExp(`(?:${WARM}|${COOL}|${REC})\\s*(?:של)?\\s*$`).test(before)) continue;
-      const v = +m[1]; toks.push({ ...(v >= 100 ? { k: "dist", m: v } : { k: "dur", sec: v * 60 }), i: m.index, j: m.index + m[1].length });
+
+    // numbers with no unit: the words around say what they are
+    const numbers = [], re = /\d+(?:\.\d+)?/g; let m;
+    while ((m = re.exec(w))) {
+      const v = +m[0], at = m.index, to = at + m[0].length, prev = toks.filter(t => t.j <= at).pop(), next = toks.find(t => t.i >= to);
+      const gapP = prev ? src.slice(prev.j, at) : "x", gapN = next ? src.slice(to, next.i) : "x", near = /^[\s:]*(?:של|of|ב-?|בערך)?\s*$/.test(gapP), touch = /^\s*$/.test(gapN);
+      let t = null;
+      if (prev && near && prev.k === "reps") t = v >= 100 ? amt(v, "m") : amt(v, "min");
+      else if (prev && near && prev.k === "role") t = v >= 100 ? amt(v, "m") : prev.v === "rec" && v > 10 ? amt(v, "s") : amt(v, "min");
+      else if (next && touch && next.k === "role" && v < 100) t = amt(v, next.v === "rec" && v > 10 ? "s" : "min");
+      else if (next && /^\s*(?:ב-?|בקצב(?: של)?|קצב|בדופק|@|at)?\s*$/.test(gapN) && ["pace", "hr", "z", "int", "mss"].includes(next.k)) t = v >= 100 ? amt(v, "m") : { k: "amt", bare: v };
+      else if (prev && /^\s*$/.test(gapP) && prev.k === "run" && v <= 42) t = { k: "amt", bare: v };
+      if (t) toks.push({ ...t, i: at, j: to }); else numbers.push(m[0]);
+      toks.sort((a, b) => a.i - b.i);
     }
-    toks.sort((a, b) => a.i - b.i);
-    // a lone m:ss is a duration next to "rest"/"warm-up", and a pace otherwise (once there is something to run)
+    // a bare part ("3 at 5:40") has the unit of the total before it, and is kilometres otherwise
+    toks.forEach((t, x) => { if (t.bare == null) return; const p = toks.slice(0, x).filter(q => q.k === "amt" && q.bare == null).pop(); Object.assign(t, amt(t.bare, p && p.sec != null ? "min" : "km"), { bare: undefined }); });
+    // m:ss alone is a length next to "rest"/"warm-up", after a count, or when long; otherwise a pace
     toks.forEach((t, x) => {
       if (t.k !== "mss") return;
-      const before = src.slice(0, t.i), after = src.slice(t.j);
-      const pace = /(?:קצב|pace|@|at)\s*:?\s*(?:של\s*)?$/.test(before) || /(?:^|\s)ב-?\s*$/.test(before);
-      const dur = new RegExp(`(?:${REC}|${WARM}|${COOL})\\s*(?:של\\s*)?$`).test(before) || new RegExp(`^\\s*(?:${REC})`).test(after);
-      const seen = toks.slice(0, x).some(p => ["dur", "dist", "reps", "repdist"].includes(p.k));
-      if (pace || (!dur && seen)) Object.assign(t, { k: "pace", lo: t.sec, hi: t.sec }); else t.k = "dur";
+      const before = src.slice(0, t.i), p = toks[x - 1], q = toks[x + 1], close = p && /^[\s:]*(?:של\s*)?$/.test(src.slice(p.j, t.i)), closeN = q && /^\s*$/.test(src.slice(t.j, q.i));
+      const says = /(?:קצב|pace|@|at)\s*:?\s*(?:של\s*)?$/.test(before), inTime = /(?:^|\s)(?:ב|תוך)-?\s*$/.test(before), pa = toks.slice(0, x).filter(y => y.k === "amt").pop();
+      if (!says && inTime && pa && pa.m >= 1000 && t.sec >= 720) Object.assign(t, { k: "pace", lo: t.sec * 1000 / pa.m, hi: t.sec * 1000 / pa.m });
+      else if (says || (inTime && t.sec < 720)) Object.assign(t, { k: "pace", lo: t.sec, hi: t.sec });
+      else if ((close && (p.k === "reps" || p.k === "role")) || (closeN && q.k === "role") || t.sec >= 720 || !pa) t.k = "amt";
+      else Object.assign(t, { k: "pace", lo: t.sec, hi: t.sec });
     });
-    // 1h 10m / 1m 30s written as two numbers
     for (let x = toks.length - 1; x > 0; x--) {
-      const a = toks[x - 1], b = toks[x];
-      if (a.k === "dur" && b.k === "dur" && a.u > b.u && /^\s*(?:ו-?)?\s*$/.test(src.slice(a.j, b.i))) { a.sec += b.sec; a.u = b.u; a.j = b.j; toks.splice(x, 1); }
+      const a = toks[x - 1], b = toks[x]; if (a.k !== "amt" || b.k !== "amt") continue; const gap = src.slice(a.j, b.i);
+      if (a.u > b.u && b.u && /^\s*(?:ו-?)?\s*$/.test(gap) && !(a.u === 2 && b.u === 1 && /^\s+$/.test(gap) && /[א-ת]/.test(src.slice(a.i, b.j)) && b.sec >= 60)) { a.sec += b.sec; a.u = b.u; a.j = b.j; toks.splice(x, 1); }   // 1h 10m
+      else if (a.m && b.sec && /^\s*(?:ב|תוך|in)-?\s*$/.test(gap)) { const v = b.sec * 1000 / a.m; Object.assign(b, { k: "pace", lo: v, hi: v, sec: undefined, exact: 1 }); }                                     // 400 m in 90 seconds
     }
-    return toks;
+    return { toks, numbers };
   }
 
-  /* One comma-separated part -> [{reps, steps}] */
-  function parseSegment(src, ctx, warns) {
-    const toks = scan(src), anchors = [];
-    toks.forEach((t, x) => { if (["dur", "dist", "repdist", "strides"].includes(t.k)) anchors.push(x); });
-    if (!anchors.length) {
-      if (reWarm.test(src)) return [{ reps: 1, steps: [{ k: "warm", sec: 600 }] }];
-      if (reCool.test(src)) return [{ reps: 1, steps: [{ k: "cool", sec: 600 }] }];
-      const late = toks.find(t => ["pace", "hr", "z"].includes(t.k));
-      if (late) return [{ late }];
-      if (src.trim()) warns.push(`לא הבנתי את "${src.trim()}"`);
-      return [];
-    }
-    const bound = new RegExp(`(?:\\s|^|\\/)(?:\\/|\\||עם\\s|with\\s|ו-?(?=\\s*\\d)|(?:ו|\\+)?(?:${REC}|${WARM}|${COOL}))`, "g");
-    const cuts = [0];
-    for (let q = 1; q < anchors.length; q++) {
-      const a = toks[anchors[q - 1]], b = toks[anchors[q]], gap = src.slice(a.j, b.i);
-      const repsTok = toks.find(t => t.k === "reps" && t.i >= a.j && t.j <= b.i);
-      if (repsTok) { cuts.push(repsTok.i); continue; }
-      const prevTok = toks[anchors[q - 1] - 1];
-      const afterReps = a.k === "repdist" || (prevTok && prevTok.k === "reps");
-      let cut = b.i, m; bound.lastIndex = 0;
-      while ((m = bound.exec(gap))) {
-        const own = !afterReps && !gap.slice(0, m.index).trim() && new RegExp(`${REC}|${WARM}|${COOL}`).test(m[0]);
-        if (!own) cut = a.j + m.index;                 // "2 min rest | 10 min cool-down": the word belongs to what came before
-        if (m[0].length === 0) bound.lastIndex++;
-      }
-      cuts.push(cut);
-    }
-    const blocks = []; let block = null;
-    anchors.forEach((ax, q) => {
-      const from = cuts[q], to = q + 1 < cuts.length ? cuts[q + 1] : src.length, text = src.slice(from, to);
-      const mine = toks.filter(t => t.i >= from && t.i < to), t = toks[ax];
-      if (t.k === "strides") { blocks.push({ reps: t.n, steps: [{ k: "work", sec: 20, fast: true, name: "Stride" }, { k: "rec", sec: 40 }] }); block = null; return; }
-      const reps = t.k === "repdist" ? t.n : (mine.find(x => x.k === "reps") || {}).n;
-      const isWarm = reWarm.test(text), isCool = reCool.test(text);
-      const s = { k: isWarm ? "warm" : isCool ? "cool" : "work" };
-      if (t.sec != null) s.sec = Math.round(t.sec); else s.m = t.m;
-      const inReps = block && block.reps > 1;
-      if (s.k === "work" && (q > 0 || /ביניהם|ביניהן|בין/.test(text)) && (reRec.test(text) || (inReps && !reps && /קל|easy|בין/.test(text) && !mine.some(x => x.k === "pace")))) s.k = "rec";
-      if (s.k === "work" && q === 0 && !reps && /מנוחה|הליכה|rest|walk/.test(text)) s.k = "rec";
-      const p = mine.find(x => x.k === "pace"), h = mine.find(x => x.k === "hr"), z = mine.find(x => x.k === "z");
-      if (p) s.t = paceTarget(p, s);
-      else if (h) s.t = { type: "hr", lo: h.lo === h.hi ? h.lo - 5 : h.lo, hi: h.lo === h.hi ? h.hi + 5 : h.hi };
-      else if (z) s.t = { type: "z", lo: z.lo, hi: z.hi };
-      else if (s.k === "work") wordTarget(s, text, ctx);
-      if (/לחיצ|press lap|\blap\b/.test(text)) s.lap = true;
-      if (reps && reps > 1) { block = { reps, steps: [s] }; blocks.push(block); }
-      else if (inReps && s.k !== "warm" && s.k !== "cool") block.steps.push(s);
-      else { block = null; blocks.push({ reps: 1, steps: [s] }); }
+  /* Give every word and target to the amount it describes. Returns the amounts and the words left alone. */
+  function attach(src, toks) {
+    const amts = toks.filter(t => t.k === "amt"), alone = [], title = [];
+    amts.forEach(a => { a.roles = []; a.at = toks.indexOf(a); if (a.reps) a.post = 1; if (toks[a.at - 1]?.k === "of") a.part = "in"; if (/(?:^|\s)כל\s*$/.test(src.slice(0, a.i))) a.every = 1; });
+    const sepIn = (x, y) => { let s = 0; for (let q = Math.min(x, y) + 1; q < Math.max(x, y); q++) if (toks[q].k === "sep") s = Math.max(s, toks[q].hard ? 2 : 1); return s; };
+    const has = (x, y, k) => toks.slice(x + 1, y).some(t => t.k === k);
+    // counts
+    toks.forEach((r, x) => {
+      if (r.k !== "reps") return;
+      const A = amts.filter(a => a.at < x).pop(), B = amts.find(a => a.at > x), gap = B ? src.slice(r.j, B.i) : "";
+      if (r.post && toks[x - 1]?.k === "pc") { const o = toks.map(t => t.k).lastIndexOf("po", x - 1), g = amts.filter(a => a.at > o && a.at < x); if (g.length) { g[0].reps = r.n; g.forEach(a => { a.g = g[0]; }); } return; }
+      const okB = B && !r.post && sepIn(x, B.at) < 2 && !/(?:^|\s)(?:עם|with)\s/.test(gap) && !toks.slice(x + 1, B.at).some(t => t.k === "role");
+      const T = okB ? B : A && sepIn(A.at, x) < 2 && !A.reps ? A : null; if (!T) return;
+      if (T === A) T.post = 1;
+      if (T.reps) { T.sets = T.reps; T.reps = r.n; } else T.reps = r.n;
+      if (r.hard) T.hard = 1; if (r.up) T.int = T.int || "up";
+      if (T === B && has(x, B.at, "po")) { const end = toks.findIndex((t, q) => q > B.at && t.k === "pc"); amts.filter(a => a.at >= B.at && (end < 0 || a.at < end)).forEach(a => { a.g = B; }); }
     });
-    return blocks;
+    toks.forEach((t, x) => {
+      const kind = ["pace", "hr", "z"].includes(t.k) ? "tgt" : t.k; if (!["tgt", "int", "role", "btw", "run", "strides"].includes(kind)) return;
+      const A = amts.filter(a => a.at < x).pop(), B = amts.find(a => a.at > x), sA = A ? sepIn(A.at, x) : 3, sB = B ? sepIn(x, B.at) : 3;
+      const before = src.slice(0, t.i), withW = /(?:^|\s)(?:עם|כולל|בתוספת|פלוס|with|including)\s+(?:ה)?$/.test(before), conj = /^ו/.test(t.w || "") || /(?:^|\s)ו-?$/.test(before), ofB = B && /^\s*(?:של|of)\s/.test(src.slice(t.j, B.i));
+      let canB = B && sB === 0; if (kind === "role") { t.with = withW || (conj && toks[x - 1]?.k === "role" && toks[x - 1].with); }
+      if (kind === "tgt") {
+        if (A && sA === 0 && !A.t) A.t = t; else if (canB && !B.t) B.t = t; else if (A && !A.t && !A.roles.length) A.t = t; else { const L = amts.filter(a => a.at < x && !a.t && !a.roles.length).pop(); if (L) L.t = t; }
+      } else if (kind === "int") {
+        const free = A && !A.int && !A.t;
+        if (A && sA === 0 && free && !(canB && (conj || ofB) && !A.roles.length === false)) A.int = t.v;
+        else if (canB) { if (!B.int) { B.int = t.v; B.pre = 1; } }
+        else if (A && sA === 1 && free && !A.roles.length && !(B && sB < 2)) A.int = t.v; else title.push(t.v);
+      } else if (kind === "run") { if (A && sA === 0 && !A.reps && !A.roles.length && !(canB && ofB)) A.run = 1; else if (canB) B.run = 1; }
+      else if (kind === "strides") { if (canB && ofB) B.str = 1; else if (A && sA === 0 && A.reps && !has(A.at, x, "reps")) A.str = 1; else { const n = toks[x - 1]?.k === "reps" ? toks[x - 1].n : 4; if (A?.reps === n && has(A.at, x, "reps")) delete A.reps; if (B?.reps === n && has(x - 2, x, "reps")) delete B.reps; alone.push({ v: "strides", n, at: x }); } }
+      else if (kind === "btw") {
+        const T = A && sA === 0 && !A.reps ? A : canB ? B : null; if (!T) return;
+        if (t.sets) T.setRest = 1; if (!T.roles.length) T.roles.push("rec");
+      } else {
+        canB = canB && !has(x, B.at, "reps");
+        const busy = A && (A.roles.length || A.t || A.int || (A.reps && (!A.post || has(A.at, x, "reps"))) || A.run || A.str);
+        let T = null;
+        if (A && sA === 0 && !t.with && !(canB && (conj || ofB)) && !busy) T = A;
+        else if (canB) T = B;
+        else if (A && sA === 0 && conj && ["warm", "cool"].includes(A.roles[0]) && t.v !== "rec") T = A;       // "10 minutes warm-up and cool-down"
+        else if (A && sA === 0 && !t.with && !A.roles.length && !A.reps && !(A.t && t.v !== "rec")) T = A;
+        if (T) { if (!T.roles.includes(t.v)) T.roles.push(t.v); if (T.pre && T.int) { title.push(T.int); T.int = null; T.pre = 0; } } else if (!(A && sA === 0 && A.roles.includes(t.v))) alone.push({ v: t.v, at: x });
+      }
+    });
+    // "run 2 minutes walk 1 minute x10": the count at the end covers both
+    amts.forEach((a, q) => { const p = amts[q - 1]; if (!a.post || !p || !(a.roles.includes("rec") || (a.int === "easy" && (p.t || (p.int && p.int !== "easy")))) || p.reps || p.g || p.roles.length || p.seq || sepIn(p.at, a.at) > 1) return; p.reps = a.reps; p.g = a.g = p; delete a.reps; });
+    return { amts, alone, title, sepIn };
   }
+
+  const roundTo = (v, q) => Math.round(v / q) * q;
+  /* "an interval session", "fartlek 30 minutes": no structure was written, so a usual one is built. */
+  function usual(type, total, ctx, src) {
+    const mk = o => ({ k: "work", ...o }), wrap = (mid, w = 600, c = 600) => [{ reps: 1, steps: [{ k: "warm", sec: w }] }, ...mid, { reps: 1, steps: [{ k: "cool", sec: c }] }];
+    const T = total || (/קצר|short/.test(src) ? 1800 : type === "long" ? 5400 : type === "rec" ? 1800 : 2400), edge = T < 2400 ? 480 : 600, main = T - 2 * edge;
+    const t = (s, v) => { intensity(s, v, ctx); return s; }, reps = (n, a, b) => ({ reps: Math.max(3, Math.round(main / n)), steps: [a, b] });
+    if (type === "easy" || type === "long") return [{ reps: 1, steps: [t(mk({ sec: T }), "easy")] }];
+    if (type === "rec") return [{ reps: 1, steps: [t(mk({ sec: T }), "veasy")] }];
+    if (type === "tempo" || type === "thr") return wrap([{ reps: 1, steps: [t(mk({ sec: total ? main : 1200 }), type)] }]);
+    if (type === "fartlek") return wrap([reps(120, t(mk({ sec: 60 }), "fast"), { k: "rec", sec: 60 })], edge, edge);
+    if (type === "up") return wrap([reps(150, t(mk({ sec: 45 }), "up"), { k: "rec", sec: 105 })], edge, edge);
+    return wrap([reps(300, t(mk({ sec: 180 }), "fast"), { k: "rec", sec: 120 })], edge, edge);
+  }
+
   function paceTarget(p, s) {
     let { lo, hi } = p;
-    if (hi < 150 && s.m && s.m < 1000) { lo = Math.round(lo * 1000 / s.m); hi = Math.round(hi * 1000 / s.m); } // "400 ב-1:36" is a split
-    if (lo === hi) { lo -= 5; hi += 5; }
+    if (!p.exact && hi < 150 && s.m && s.m < 1000) { lo = lo * 1000 / s.m; hi = hi * 1000 / s.m; }                // "400 ב-1:36" is a split
+    lo = Math.round(lo); hi = Math.round(hi); if (lo === hi) { lo -= 5; hi += 5; }
     return { type: "pace", lo, hi };
   }
-  function wordTarget(s, text, ctx) {
-    const P = ctx.paces, pace = r => P ? { type: "pace", lo: P[r][0], hi: P[r][1] } : null;
-    if (/קל מאוד|very easy/.test(text)) s.t = { type: "z", lo: 1, hi: 1 };
-    else if (/קצב מרתון|marathon/.test(text)) s.t = pace("M") || { type: "z", lo: 3, hi: 3 };
-    else if (/טמפו|tempo/.test(text)) s.t = { type: "z", lo: 3, hi: 3 };
-    else if (/סף|threshold/.test(text)) s.t = { type: "z", lo: 4, hi: 4 };
-    else if (/מהר|מהיר|חזק|ספרינט|אינטרוול|fast|hard|sprint/.test(text)) { s.fast = true; const short = s.m ? s.m <= 400 : s.sec < 90; const t = pace(short ? "R" : "I"); if (t) s.t = t; }
-    else if (/קל|נינוח|רגוע|בסיס|easy/.test(text)) s.t = { type: "z", lo: 2, hi: 2 };
+  function intensity(s, v, ctx) {
+    const P = ctx.paces, pace = r => P ? { type: "pace", lo: P[r][0], hi: P[r][1] } : null, z = n => ({ type: "z", lo: n, hi: n }), mid = r => (P[r][0] + P[r][1]) / 2;
+    const between = (a, b) => { if (!P) return z(4); const m = Math.round((mid(a) + mid(b)) / 2); return { type: "pace", lo: m - 5, hi: m + 5 }; };
+    if (v === "veasy") s.t = z(1); else if (v === "easy" || v === "long") s.t = z(2); else if (v === "tempo") s.t = z(3); else if (v === "thr") s.t = z(4);
+    else if (v === "mar") s.t = pace("M") || z(3); else if (v === "half") s.t = between("M", "T"); else if (v === "k10") s.t = between("T", "I"); else if (v === "k5") s.t = pace("I") || z(5);
+    else if (v === "up") s.fast = true;                                                                      // uphill the pace says little: by effort
+    else if (v === "fast") { s.fast = true; const short = s.m ? s.m <= 400 : s.sec < 90, t = pace(short ? "R" : "I"); if (t) s.t = t; }
+  }
+
+  /* Totals and parts: "an hour: 15 warm-up, 30 …, 15 …" · "10 km, the last 2 fast" */
+  function parts(amts) {
+    const val = a => a.sec != null ? a.sec : a.m, same = (a, b) => !a.seq && !b.seq && (a.sec != null) === (b.sec != null);
+    for (let i = 0; i < amts.length; i++) {
+      const T = amts[i]; if (T.seq || T.reps || T.roles.length) continue; const plain = !T.t && (!T.int || T.pre);
+      let sum = 0, q = i + 1; for (; q < amts.length && same(T, amts[q]) && sum < val(T); q++) sum += val(amts[q]) * (amts[q].reps && !amts[q].g ? amts[q].reps : 1);
+      if (plain && q - i > 2 && Math.abs(sum - val(T)) <= val(T) * .01) { amts.splice(i, 1); i--; continue; }
+      const p = amts[i + 1]; if (!p?.part || !same(T, p) || val(p) >= val(T)) continue;
+      const left = val(T) - val(p), key = T.sec != null ? "sec" : "m";
+      if (p.part === "in") { const a = roundTo(left / 2, T.sec != null ? 60 : 100); amts.splice(i, 2, { ...T, [key]: a }, p, { ...T, [key]: left - a }); i += 2; continue; }
+      if (p.part === "last") { if (T.t && !p.t && !p.int) { p.t = T.t; T.t = null; } T[key] = left; } else { amts.splice(i, 2, p, T); T[key] = left; i++; }
+    }
+    return amts;
+  }
+
+  const DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+  function whenOf(t) {
+    if (/(?<![א-ת])ל?מחרתיים(?![א-ת])/.test(t)) return { in: 2 }; if (/(?<![א-ת])ל?מחר(?![א-ת])|tomorrow/.test(t)) return { in: 1 };
+    const d = t.match(/יום (ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)(?![א-ת])/) || t.match(/(?<![א-ת])ב(שבת)(?![א-ת])/); return d ? { dow: DAYS.indexOf(d[1]) } : null;
   }
 
   function parse(text, ctx = {}) {
-    const warns = [], blocks = [];
-    for (const seg of segments(normalize(text || ""))) {
-      const alone = new RegExp(`${REC}|בין`).test(seg);
-      for (const b of parseSegment(seg, ctx, warns)) {
-        const last = blocks[blocks.length - 1];
-        if (b.late) {                                   // ", בקצב 4:30" after a comma: belongs to the previous step
-          const s = last && last.steps[0];
-          if (s) s.t = b.late.k === "pace" ? paceTarget(b.late, s) : { type: b.late.k, lo: b.late.lo, hi: b.late.hi };
-        } else if (last && last.reps > 1 && last.steps.length === 1 && b.reps === 1 && b.steps.length === 1 && alone && ["rec", "work"].includes(b.steps[0].k)) {
-          last.steps.push({ ...b.steps[0], k: "rec", t: b.steps[0].t && b.steps[0].t.type !== "z" ? b.steps[0].t : undefined });
-        } else blocks.push(b);
+    const warns = [], raw = text || "", src = normalize(raw); if (!src.trim()) return { blocks: [], warns };
+    const { toks, numbers } = scan(src), got = attach(src, toks), { alone, title } = got, find = k => toks.some(t => t.k === k), when = whenOf(raw), done = blocks => when ? { blocks, warns, when } : { blocks, warns };
+    const say = s => heLenText(s);
+    let amts = got.amts;
+
+    // nothing but the kind of session (and maybe its total length)
+    const words = [...title, ...amts.map(a => a.int)].filter(Boolean), hardType = find("fartlek") ? "fartlek" : words.includes("up") ? "up" : words.includes("fast") ? "fast" : null;
+    const type = hardType || ["thr", "tempo", "long", "easy", "veasy"].find(k => words.includes(k)) || (find("run") && /ריצת התאוששות|recovery run/.test(src) ? "rec" : null);
+    const only = amts.length === 1 && !amts[0].reps && !amts[0].seq && !amts[0].t && !amts[0].roles.length ? amts[0] : null;
+    if (type && !find("pyramid") && !find("prog") && ((!amts.length && !toks.some(t => t.k === "reps")) || (only && only.sec >= 1200 && hardType && /אימון|פארטלק|פרטלק|אינטרוול|workout|session|interval|fartlek/.test(src)))) {
+      const blocks = usual(type === "veasy" ? "rec" : type, only && only.sec, ctx, src); warns.push("לא כתבת מבנה, אז בניתי אימון מקובל. אפשר לשנות כל שלב עם + ו-−"); return done(blocks);
+    }
+    if (!amts.length && !alone.some(a => a.v !== "rec")) { warns.push(`לא הבנתי את "${raw.trim()}". כדאי לכתוב כמה זמן או מרחק, למשל "40 דק קל"`); return done([]); }
+    if (find("prog") && only) {                          // a run that speeds up: thirds
+      const key = only.sec != null ? "sec" : "m", q = only.sec != null ? 60 : 100, a = roundTo(only[key] / 3, q);
+      amts = ["easy", "mar", "thr"].map((v, i) => ({ [key]: i < 2 ? a : only[key] - 2 * a, int: v, roles: [], at: only.at })); warns.push("חילקתי את הריצה לשלושה חלקים שהולכים ומתגברים");
+    }
+    const [T, X, Y] = amts, val = a => a.sec ?? a.m;       // "50 minutes, every 10 minutes 30 seconds fast"
+    if (amts.length === 3 && X.every && [T, X, Y].every(a => a.sec != null && !a.reps && !a.seq) && val(X) > val(Y) && val(T) >= 2 * val(X)) {
+      const base = { k: "work", sec: X.sec - Y.sec }, hard = { k: "work", sec: Y.sec }; intensity(base, T.int || "easy", ctx); intensity(hard, Y.int || "fast", ctx); hard.k = "work";
+      return done([{ reps: Math.round(T.sec / X.sec), steps: [base, hard] }]);
+    }
+    amts = parts(amts);
+
+    const blocks = [], front = [], tail = []; let bl = null, prev = null;
+    const step = (a, k) => {
+      const s = { k }; if (a.sec != null) s.sec = a.sec; else s.m = a.m;
+      if (a.str) { s.name = "Stride"; s.fast = true; }
+      else if (a.t && (k === "work" || a.t.k !== "z")) s.t = a.t.k === "pace" ? paceTarget(a.t, s) : a.t.k === "hr" ? { type: "hr", lo: a.t.lo === a.t.hi ? a.t.lo - 5 : a.t.lo, hi: a.t.lo === a.t.hi ? a.t.hi + 5 : a.t.hi } : { type: "z", lo: a.t.lo, hi: a.t.hi };
+      else if (k === "work" && (a.int || a.hard)) intensity(s, a.int || "fast", ctx);
+      if (a.lap) s.lap = true; return s;
+    };
+    const lap = /לחיצ|press lap|\blap\b/.test(src);
+    amts.forEach((a, x) => {
+      const sep = prev ? got.sepIn(prev.at, a.at) : 0, rec = a.roles.includes("rec"), easy = ["easy", "veasy"].includes(a.int), first = bl && bl.steps[0], hasRec = bl && bl.steps.some(s => s.k === "rec"); prev = a;
+      if (lap && rec) a.lap = 1;
+      if (a.seq) { bl = null; blocks.push({ reps: 1, seq: 1, steps: a.seq.map(v => step({ ...a, ...v, seq: null }, "work")) }); return; }
+      if (a.roles.includes("warm") || a.roles.includes("cool")) { for (const r of a.roles) if (r !== "rec") (r === "warm" ? front : tail).push({ reps: 1, steps: [step({ ...a, t: a.t && a.t.k === "pace" ? a.t : null }, r)] }); if (!a.g) { bl = null; return; } return; }
+      if (a.setRest && bl) { bl.setRest = step(a, "rec"); return; }
+      const lastSeq = blocks[blocks.length - 1]?.seq && blocks[blocks.length - 1];
+      if (rec && lastSeq && !lastSeq.rest) { lastSeq.rest = step(a, "rec"); return; }
+      if (a.reps > 1 && !(a.g && a.g !== a)) {
+        bl = { reps: a.reps, steps: [step(a, rec && !a.int ? "rec" : "work")], g: a.g }; if (a.sets) bl.sets = a.sets; blocks.push(bl);
+        if (a.onoff) { if (!a.t && !a.int) intensity(bl.steps[0], "fast", ctx); bl.steps.push({ k: "rec", sec: a.onoff }); }
+        return;
+      }
+      if (bl) {
+        const inG = bl.g && a.g === bl.g, len = a.sec != null ? a.sec : a.m * .36;
+        const restLike = rec || (easy && !["easy", "veasy"].includes(bl.e) && (inG || sep === 0 || (sep === 1 && len <= 300))) || (sep === 0 && !inG && !a.int && !a.t && !a.run && (first.fast || first.t));
+        if (inG) { bl.steps.push(step(a, restLike ? "rec" : "work")); return; }
+        if (restLike && !hasRec) { bl.steps.push(step(a, "rec")); return; }
+        if (!hasRec && sep === 0 && (a.int || a.t || a.run)) { bl.steps.push(step(a, "work")); return; }
+        bl = null;
+      }
+      if (a.onoff) { bl = { reps: 10, steps: [step({ ...a, int: a.int || "fast" }, "work"), { k: "rec", sec: a.onoff }] }; blocks.push(bl); warns.push("לא כתבת כמה חזרות, אז שמתי 10"); return; }
+      blocks.push({ reps: 1, steps: [step(a, rec && !a.t && !(a.run && a.int) ? "rec" : "work")] });
+    });
+
+    // words that came without an amount
+    const has = (list, k) => list.some(b => b.steps.some(s => s.k === k));
+    if (alone.some(a => a.v === "warm") && !front.length) front.push({ reps: 1, steps: [{ k: "warm", sec: 600 }] });
+    if (alone.some(a => a.v === "cool") && !tail.length) tail.push({ reps: 1, steps: [{ k: "cool", sec: 600 }] });
+    for (const a of alone.filter(a => a.v === "strides")) blocks.push({ reps: a.n, steps: [{ k: "work", sec: 20, fast: true, name: "Stride" }, { k: "rec", sec: 40 }] });
+    for (const b of blocks) {
+      if (b.seq) {                                       // a pyramid: rest between the parts
+        const r = b.rest; if (!r && !b.steps.every(s => s.t && s.t.type === "z")) warns.push('אין מנוחה בין החלקים. אפשר להוסיף, למשל "דקה מנוחה"');
+        if (!b.steps[0].t && !b.steps[0].fast) b.steps.forEach(s => intensity(s, title.find(v => v !== "long") || "fast", ctx));
+        if (r) b.steps = b.steps.flatMap((s, i) => i ? [{ ...r }, s] : [s]); delete b.seq; delete b.rest;
+      }
+      if (b.reps > 1 && b.steps.length === 1 && b.steps[0].name === "Stride") b.steps.push({ k: "rec", sec: 40 });
+      if (b.reps > 1 && !b.steps.some(s => s.k === "rec") && b.steps.length === 1) {
+        const w = b.steps[0], sec = w.sec != null ? w.sec : w.m * .27;
+        if (alone.some(a => a.v === "rec")) { const r = { k: "rec", sec: w.fast && !w.t ? roundTo(Math.max(60, sec * 2), 15) : sec <= 90 ? 60 : 120 }; b.steps.push(r); warns.push(`לא כתבת כמה מנוחה, אז שמתי ${say(r)}`); }
+        else warns.push(`אין מנוחה בין ${b.reps} החזרות. אפשר להוסיף, למשל "מנוחה 2 דק"`);
       }
     }
-    for (const b of blocks) if (b.reps > 1 && !b.steps.some(s => s.k === "rec")) warns.push(`אין מנוחה בין ${b.reps} החזרות. אפשר להוסיף, למשל "מנוחה 2 דק"`);
-    return { blocks, warns };
+    // the kind of session said once at the start ("interval session: …") colours the steps that have no target of their own
+    const kind = title.find(v => INTS.includes(v)) || (find("fartlek") ? "fast" : null), plain = s => s.k === "work" && !s.t && !s.fast;
+    if (kind) { const inReps = blocks.filter(b => b.reps > 1).flatMap(b => b.steps.slice(0, 1)).filter(plain), singles = blocks.filter(b => b.reps === 1).flatMap(b => b.steps).filter(s => s.k === "work"); if (inReps.length) inReps.forEach(s => intensity(s, kind, ctx)); else if (singles.length === 1 && plain(singles[0]) && !blocks.some(b => b.reps > 1)) intensity(singles[0], kind, ctx); }
+
+    const out = [...front, ...blocks.flatMap(b => {      // the watch has no repeats inside repeats, so sets are written out
+      const { sets, setRest } = b, one = () => ({ reps: b.reps, steps: b.steps.map(s => ({ ...s })) }); if (!sets) return [one()];
+      if (!setRest) warns.push("לא כתבת מנוחה בין הסטים");
+      return Array.from({ length: sets }, (_, i) => i && setRest ? [{ reps: 1, steps: [{ ...setRest }] }, one()] : [one()]).flat();
+    }), ...tail];
+    if (numbers.length) warns.push(`לא הבנתי למה הכוונה ב-${numbers.join(", ")}. כדאי להוסיף יחידה: דקות, מטר או ק"מ`);
+    return done(out);
   }
+  const heLenText = s => s.sec == null ? `${s.m} מטר` : s.sec % 60 ? `${s.sec} שניות` : s.sec === 60 ? "דקה" : `${s.sec / 60} דקות`;
 
   /* ---- training paces from VDOT (Jack Daniels), seconds per km ---- */
   function paces(vdot) {
@@ -788,7 +970,18 @@ function chartCard(id, title, note, draw, extra = "", go = "") {
    A short tap is left alone, so it can open the chart's own page. */
 let scrubbed = -1e9;
 document.addEventListener("click", ev => { if (performance.now() - scrubbed < 350) { scrubbed = -1e9; ev.preventDefault(); ev.stopPropagation(); } }, true);
-document.addEventListener("gesturestart", ev => ev.preventDefault());     // iPhone ignores the no-zoom setting in the page head
+/* No zoom at all. iPhone ignores the setting in the page head, so the second of two quick taps is taken over
+   here and passed on as an ordinary press: fast presses on + and − still count. */
+for (const t of ["gesturestart", "gesturechange", "dblclick"]) document.addEventListener(t, ev => ev.preventDefault(), { passive: false });
+document.addEventListener("touchmove", ev => { if (ev.touches.length > 1 && ev.cancelable) ev.preventDefault(); }, { passive: false });
+let tapAt = -1e9, tapStart = null;
+document.addEventListener("touchstart", ev => { const p = ev.touches[0]; tapStart = ev.touches.length === 1 ? { x: p.clientX, y: p.clientY } : null; }, { passive: true });
+document.addEventListener("touchend", ev => {
+  const p = ev.changedTouches[0], still = tapStart && p && Math.hypot(p.clientX - tapStart.x, p.clientY - tapStart.y) < 10, quick = ev.timeStamp - tapAt < 500;
+  tapAt = still ? ev.timeStamp : -1e9;
+  if (!still || !quick || !ev.cancelable || ev.target.closest?.("input, textarea")) return;
+  ev.preventDefault(); ev.target.closest?.("button, a, summary, label, [data-go], [data-act]")?.click();
+}, { passive: false });
 function scrub(el, W, xs, show, rest) {
   const tip = document.createElement("div"), big = document.createElement("b"), sm = document.createElement("span");
   tip.className = "tip hidden"; big.className = "num"; tip.append(big, sm); el.appendChild(tip);
@@ -1357,16 +1550,22 @@ function templates() {
   return [["קלה 40", "40 דק קל"], ["5×1000", `חימום 10 דק, 5x1000${at("I")} מנוחה 2 דק, שחרור 10 דק`], ["טמפו 20", "חימום 10 דק, 20 דק טמפו, שחרור 10 דק"], ["10×400", `חימום 10 דק, 10x400${at("R")} מנוחה 90 שניות, שחרור 10 דק`], ["ארוכה", "90 דק אזור 2"], ["קלה והאצות", "35 דק קל, 6 האצות, שחרור 5 דק"], ["3×10 סף", "חימום 10 דק, 3x10 דק סף מנוחה 2 דק, שחרור 10 דק"]];
 }
 const W = { text: "", model: null, day: null, mode: null, name: "" };
+/* "tomorrow" or "on Tuesday" in the text chooses the day. A day tapped by hand stays until the text names another. */
+function pickDay(when) {
+  const key = when ? JSON.stringify(when) : ""; if (key === (W.when || "")) return; W.when = key; if (!when) return;
+  W.day = addDays(today(), when.in ?? (when.dow - fromKey(today()).getDay() + 7) % 7);
+  $("wDays")?.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x.dataset.wday === W.day));
+}
 function pageSend() {
   W.day = W.day && W.day >= today() ? W.day : today();
   const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i));
-  page("אימון לשעון", `<label class="mut small" for="wText" style="display:block;margin:0 4px 8px">כותבים את האימון במילים שלך</label>
-    <textarea class="wtext" id="wText" placeholder="חימום 10 דק, 5x1000 בקצב 4:30 מנוחה 2 דק, שחרור 10 דק" enterkeyhint="done">${esc(W.text)}</textarea>
+  page("אימון לשעון", `<label class="mut small" for="wText" style="display:block;margin:0 4px 8px">כותבים חופשי, כמו שמסבירים לחבר</label>
+    <textarea class="wtext" id="wText" placeholder="מחר 6 פעמים 800 מטר מהר עם 2 דקות מנוחה, כולל חימום ושחרור" enterkeyhint="done">${esc(W.text)}</textarea>
     <div class="chips" style="margin-top:10px">${templates().map(([t, x], i) => `<button class="chip" data-tpl="${i}">${t}</button>`).join("")}</div>
     <div id="wPrev"></div>
     <div class="sec"><h2>מתי</h2></div><div class="chips" id="wDays">${days.map((d, i) => `<button class="chip ${d === W.day ? "on" : ""}" data-wday="${d}">${i === 0 ? "היום" : i === 1 ? "מחר" : fromKey(d).toLocaleDateString("he-IL", { weekday: "short", day: "numeric", month: "numeric" })}</button>`).join("")}</div>
     <div id="wSend" style="margin-top:20px"></div><div id="wMine"></div>`);
-  $("wText").addEventListener("input", ev => { W.text = ev.target.value; W.mode = null; W.model = Workout.parse(W.text, S.ctx); drawPreview(); });
+  $("wText").addEventListener("input", ev => { W.text = ev.target.value; W.mode = null; W.model = Workout.parse(W.text, S.ctx); pickDay(W.model.when); drawPreview(); });
   $("page").querySelectorAll("[data-tpl]").forEach(b => b.addEventListener("click", () => { W.text = templates()[b.dataset.tpl][1]; $("wText").value = W.text; W.mode = null; W.model = Workout.parse(W.text, S.ctx); drawPreview(); }));
   $("page").querySelectorAll("[data-wday]").forEach(b => b.addEventListener("click", () => { W.day = b.dataset.wday; $("wDays").querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === b)); drawSend(); }));
   if (!W.model) W.model = Workout.parse(W.text, S.ctx);

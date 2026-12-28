@@ -109,6 +109,11 @@ class Shape(unittest.TestCase):
         self.assertEqual(wear.mix({YDAY: [[600, 690]]}, {YDAY: hours}), {YDAY: {"off": [[600, 690]], "add": {"steps": 850, "km": 0.5}}})
         self.assertEqual(wear.mix({YDAY: []}, {YDAY: hours})[YDAY]["add"], {"steps": 0, "km": 0})   # worn all day: nothing from the phone
         self.assertNotIn("add", wear.mix({YDAY: [[0, 90]]}, {})[YDAY])
+        minutes = {YDAY: {"steps": [[600, 700], [629, 50], [630, 90], [655, 110], [690, 40]]}}
+        by_minute = wear.mix({YDAY: [[630, 690]]}, minutes)
+        self.assertEqual(by_minute[YDAY]["add"], {"steps": 200})            # off 10:30-11:30: only those minutes
+        self.assertEqual(wear.mix({YDAY: [[630, 690]]}, {}, by_minute), by_minute)                 # cleared minutes keep the result
+        self.assertEqual(wear.mix({YDAY: []}, {}, by_minute), {YDAY: {"off": []}})
 
     def test_late_watch_sync_is_not_counted_twice(self):
         old, before = {"2026-12-20": [[718, 1440]], "2026-12-19": [[0, 60]]}, {"2026-12-20": {"steps": 4000}, "2026-12-19": {"steps": 7000}}

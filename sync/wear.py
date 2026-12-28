@@ -33,24 +33,35 @@ def off_share(off, hour):
     return sum(max(0, min(b, y) - max(a, x)) for x, y in off) / 60
 
 
-def from_phone(off, hours):
-    """What the iPhone adds: {field: amount}. hours = {field: [24 numbers]}."""
+def is_off(off, minute):
+    return any(a <= minute < b for a, b in off)
+
+
+def from_phone(off, counted):
+    """What the iPhone adds: {field: amount}. counted = {field: [[minute, number], ...]}: exact, or {field: [24 numbers]}:
+    an hour the watch was worn part of the time gives its share."""
     out = {}
     for f in FIELDS:
-        row = hours.get(f)
+        row = counted.get(f)
         if row:
-            v = sum((x or 0) * off_share(off, h) for h, x in enumerate(row[:24]))
+            if isinstance(row[0], list):
+                v = sum(x for t, x in row if is_off(off, t))
+            else:
+                v = sum((x or 0) * off_share(off, h) for h, x in enumerate(row[:24]))
             nd = DECIMALS.get(f, 0)
             out[f] = round(v, nd) if nd else round(v)
     return out
 
 
-def mix(off_days, apple_h):
+def mix(off_days, apple_h, before=None):
     """{day: {"off": [[from, to]], "add": {field: amount}}} for every day we know when the watch was worn.
-    "add" is missing when the iPhone sent no hourly numbers for that day."""
+    "add" is missing when the iPhone sent no times for that day. `before` = the stored answer, kept for old days
+    whose minutes were already cleared."""
     out = {}
     for d, off in off_days.items():
         out[d] = {"off": off}
         if apple_h.get(d):
             out[d]["add"] = from_phone(off, apple_h[d])
+        elif (before or {}).get(d, {}).get("off") == off:
+            out[d] = before[d]
     return out

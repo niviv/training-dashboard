@@ -10,8 +10,9 @@ Values may arrive as numbers or as text like "12034" or "7.2 hr".
 
 Several days at once (Find Health Samples, last 7 days, Group by Day): the same keys, one line per day:
   "day": {"date": "Dec 21, 2026\nDec 22, 2026", "steps": "5321\n8790"}
-"Group by Hour" instead of Day works the same way with one line per hour ("Dec 21, 2026 at 3:00 PM"); the hours are
-kept in data["apple_h"][day][field] = [24 numbers], so wear.py can use the iPhone only while the watch was off.
+"Group by Minute" (best) or Hour instead of Day works the same way with one line per minute that has data ("Dec 21, 2026
+at 3:05 PM"). They are kept in data["apple_h"][day][field], as [[minute of the day, number], ...] or, when all lines are
+on the hour, as [24 numbers], so wear.py can use the iPhone only while the watch was off.
 Each metric may bring its own dates as "<metric>_dates" when the days differ.
 Several lines with a single date are raw samples of that one day, and are summed.
 
@@ -133,15 +134,15 @@ def parse_date(v):
 HOUR_RE = re.compile(r"(?<!\d)(\d{1,2}):(\d{2})(?::\d{2})?\s*(?:([AaPp])\.?[Mm])?")
 
 
-def parse_hour(v):
-    """The hour (0-23) of a date text such as 'Dec 21, 2026 at 3:00 PM' or '2026-12-21T15:00'. None without a time."""
+def parse_minute(v):
+    """The minute of the day (0-1439) of a date text such as 'Dec 21, 2026 at 3:00 PM' or '2026-12-21T15:00'. None without a time."""
     m = HOUR_RE.search(v) if isinstance(v, str) else None
     if not m:
         return None
     h = int(m[1])
     if m[3] or "אחה" in v or "לפנה" in v:
         h = h % 12 + (12 if (m[3] or "").lower() == "p" or "אחה" in v else 0)
-    return h if h < 24 else None
+    return h * 60 + int(m[2]) if h < 24 and int(m[2]) < 60 else None
 
 
 def as_dict(v):
@@ -228,7 +229,8 @@ DAY_FIELDS = ["steps", "active_kcal", "rhr", "hrv_sdnn", "weight", "km", "flight
 
 
 def parse_hours(payload):
-    """{date: {field: [24 numbers]}} for metrics sent by the hour (or as raw samples). Daily lines all start at 00:00."""
+    """{date: {field: [[minute, number], ...] or [24 numbers]}} for metrics sent by the minute (or as raw samples)
+    or by the hour. Daily lines all start at 00:00 and are left out."""
     out = {}
     payload = as_dict(payload) or {}
     block = next((as_dict(v) for k, v in payload.items() if str(k).strip().lower() == "day"), None) or payload
@@ -241,14 +243,19 @@ def parse_hours(payload):
         dlines, vlines = lines_of(norm.get(k + "dates", norm.get(k + "date", shared))), lines_of(v)
         if not dlines or not vlines or len(dlines) != len(vlines):
             continue
-        rows = [(parse_date(d), parse_hour(d), to_number(x)) for d, x in zip(dlines, vlines)]
-        if not any(h for _, h, _ in rows):
+        rows = [(parse_date(d), parse_minute(d), to_number(x)) for d, x in zip(dlines, vlines)]
+        if not any(t for _, t, _ in rows):
             continue
-        for d, h, x in rows:
-            if d and h is not None and x is not None and x >= 0 and in_window(d):
-                row = out.setdefault(d.isoformat(), {}).setdefault(field, [0] * 24)
-                row[h] = round(row[h] + x, 3)
-    return {d: ok for d, v in out.items() if (ok := {f: r for f, r in v.items() if sum(r) <= RANGES[f][1]})}
+        by_hour, sums = not any((t or 0) % 60 for _, t, _ in rows), {}
+        for d, t, x in rows:
+            if d and t is not None and x is not None and x >= 0 and in_window(d):
+                day = sums.setdefault(d.isoformat(), {})
+                day[t] = day.get(t, 0) + x
+        for d, day in sums.items():
+            if sum(day.values()) <= RANGES[field][1]:
+                out.setdefault(d, {})[field] = ([round(day.get(h * 60, 0), 3) for h in range(24)] if by_hour
+                                                else [[t, round(x, 3)] for t, x in sorted(day.items()) if x])
+    return out
 
 
 def parse_payload(payload):
@@ -310,7 +317,7 @@ def local_now():
 
 
 def drop_cut_day(days, stored):
-    """"The last 7 days" starts at this hour a week ago, so its first day is cut: never let it replace a stored one."""
+    """"The last 3 days" starts at this hour 3 days ago, so its first day is cut: never let it replace a stored one."""
     first = min(days, default=None)
     return {d: v for d, v in days.items() if not (len(days) >= 3 and d == first and stored.get(d))}
 
@@ -367,7 +374,7 @@ def main():
     hours = parse_hours(payload)
     changed = store(days, hours=hours)
     print(f"Apple Health: {len(days)} day(s), fields: {', '.join(fields)}; "
-          f"by the hour: {', '.join(sorted({k for v in hours.values() for k in v})) or 'no'}; changed={changed}")
+          f"with time of day: {', '.join(sorted({k for v in hours.values() for k in v})) or 'no'}; changed={changed}")
 
 
 if __name__ == "__main__":

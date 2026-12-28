@@ -801,10 +801,10 @@ function fuse(day, m) {
   if (g == null) return out(a, "a", "phone", "אין נתון מהשעון ביום הזה, אז המספר מהאייפון.");
   if (!off) return out(g, "g", "watch", "לא ידוע מתי השעון היה על היד ביום הזה, אז המספר מהשעון.");
   if (!off.length) return out(g, "g", "watch", "השעון היה על היד כל הזמן, אז המספר רק ממנו.");
-  if (add != null) return add > 0 ? out(g + add, "both", "mix", `השעון לא היה על היד ${offText(off)}. רק לשעות האלה נוספו ${n(fmt(add))} מהאייפון.${late}`)
+  if (add != null) return add > 0 ? out(g + add, "both", "mix", `השעון לא היה על היד ${offText(off)}. רק לזמן הזה נוספו ${n(fmt(add))} מהאייפון.${late}`)
     : out(g, "g", "watch", `השעון לא היה על היד ${offText(off)}${late ? "." + late : ", וגם האייפון לא מדד אז כלום."}`);
   if (a != null && a > g && sum(off.map(([x, y]) => y - x)) >= 1320) return out(a, "a", "phone", "השעון כמעט לא היה על היד ביום הזה, אז המספר מהאייפון.");
-  return out(g, "g", "need", `השעון לא היה על היד ${offText(off)}. כדי להשלים את השעות האלה, האייפון צריך לשלוח נתונים לפי שעות.`);
+  return out(g, "g", "need", `השעון לא היה על היד ${offText(off)}. כדי להשלים את השעות האלה, האייפון צריך לשלוח נתונים לפי דקות.`);
 }
 
 function open(data, key, again) {
@@ -1706,19 +1706,19 @@ async function drawMine() {                       // workouts sent from here, wi
 
 /* ================= iPhone data ================= */
 function pagePhone() {
-  const a = appleStatus(), days = Array.from({ length: 7 }, (_, i) => addDays(today(), -i)).filter(d => S.garmin[d] || S.apple[d]), hourly = Object.keys(S.data.apple_h || {}).sort().pop(), hOk = hourly && hourly >= addDays(today(), -2);
+  const a = appleStatus(), days = Array.from({ length: 7 }, (_, i) => addDays(today(), -i)).filter(d => S.garmin[d] || S.apple[d]), hourly = Object.keys(S.data.apple_h || {}).sort().pop(), hOk = hourly && hourly >= addDays(today(), -2), byMin = hOk && Array.isArray(S.data.apple_h[hourly].steps?.[0]);
   const li = x => `<li>${x}</li>`, sec = (t, body, side = "") => `<div class="sec"><h2>${t}</h2>${side}</div><div class="card" style="margin-top:0">${body}</div>`, p = (t, top = 0) => `<p class="small mut" style="line-height:1.6;margin-top:${top}px">${t}</p>`;
   page("נתונים מהאייפון", `<div class="card" style="margin-top:0"><div class="state ${a.stale ? "no" : "ok"}" style="margin-top:0">${ic(a.stale ? "warn" : "okc")}<span><b style="color:var(--ink)">${a.text}</b>${a.why ? "<br>" + a.why : ""}</span></div>
-      <div class="state ${hOk ? "ok" : "no"}">${ic(hOk ? "okc" : "warn")}<span>${hOk ? "הנתונים מגיעים לפי שעות, כמו שצריך." : "<b style='color:var(--ink)'>עוד אין פירוט לפי שעות</b><br>בלי זה אי אפשר להשלים רק את הזמן בלי השעון. ההסבר למטה."}</span></div>
+      <div class="state ${hOk ? "ok" : "no"}">${ic(hOk ? "okc" : "warn")}<span>${byMin ? "הנתונים מגיעים לפי דקות, כמו שצריך." : hOk ? "הנתונים מגיעים לפי שעות. עם <b>Group By Minute</b> זה מדויק יותר." : "<b style='color:var(--ink)'>עוד אין פירוט לפי דקות</b><br>בלי זה אי אפשר להשלים רק את הזמן בלי השעון. ההסבר למטה."}</span></div>
       <button class="btn" data-phone style="margin-top:14px">${ic("phone")} למשוך עכשיו</button><div class="tiny mut" style="margin-top:8px">מריץ את קיצור הדרך, ומעדכן גם את Garmin. חוזרים לכאן, והמסך יתעדכן לבד.</div></div>
-    ${sec("הכלל", p("כשהשעון על היד, המספר רק ממנו. כשהוא לא על היד, רק השעות האלה מושלמות מהאייפון. השעון מודד דופק כל 2 דקות, ולכן חור של 20 דקות או יותר בדופק אומר שהוא לא היה על היד."))}
+    ${sec("הכלל", p("כשהשעון על היד, המספר רק ממנו. כשהוא לא על היד, רק הזמן הזה מושלם מהאייפון. השעון מודד דופק כל 2 דקות, ולכן חור של 20 דקות או יותר בדופק אומר שהוא לא היה על היד."))}
     <div class="sec"><h2>צעדים, 7 ימים</h2></div><div class="card" style="padding-block:4px">${days.map(d => { const f = fuse(d, "steps"); if (!f) return ""; const [st, c] = ST[f.tag];
       return `<div class="x"><div class="top"><span>${fromKey(d).toLocaleDateString("he-IL", { weekday: "short", day: "numeric", month: "numeric" })} · <b class="num">${nf(f.v)}</b></span><span class="tag" style="--c:${c}"><i></i>${st}</span></div><div class="why" style="margin-top:4px">${f.why}</div></div>`; }).join("")}</div>
     ${sec("1. קיצור הדרך", p("באפליקציית <b>Shortcuts</b>, שלוש נקודות על קיצור הדרך. הפעולה של הצעדים צריכה להיראות כך:") + `<ol class="steps">${[
       "<b>Find Health Samples</b> עם Type <b>is Steps</b>",
-      "<b>Add Filter</b> ← <b>Start Date</b> ← <b>is in the last</b> ← <b>7 days</b>",
+      "<b>Add Filter</b> ← <b>Start Date</b> ← <b>is in the last</b> ← <b>3 days</b>",
       "<b>Add Filter</b> ← <b>Source</b> ← <b>is</b> ← השם של האייפון שלך. בלי זה Health מוסיף גם את הצעדים של Garmin",
-      "<b>Group By</b> ← <b>Hour</b>. אם כתוב Day, רק את זה צריך לשנות",
+      "<b>Group By</b> ← <b>Minute</b>",
       "אם יש אחריה <b>Calculate Statistics</b>, למחוק אותה",
       "במילון <code>day</code>, ליד <code>steps</code>: המשתנה <b>Health Samples</b>, נגיעה בו ← <b>Value</b>",
       "ליד <code>date</code>: אותו משתנה, נגיעה בו ← <b>Start Date</b>. אם מופיע <b>Time Format</b>, לבחור <b>Short</b> ולא None"].map(li).join("")}</ol>`)}
@@ -1727,7 +1727,7 @@ function pagePhone() {
       "<b>Choose</b> ← <b>Garmin Connect</b> ועוד אפליקציה שנפתחת כל יום. להשאיר מסומן <b>Is Opened</b>",
       "<b>Run Immediately</b>, ולכבות <b>Notify When Run</b>",
       `<b>Next</b> ← <b>${esc(scName())}</b>`, "למחוק את האוטומציה הישנה של 23:00"].map(li).join("")}</ol>`)}
-    ${sec("3. לא חובה: עוד מדדים", p("כל מדד הוא פעולת <bdi>Find Health Samples</bdi> משלו, עם אותם מסננים ו-Group By Hour, ושתי שורות במילון <code>day</code>:") + `<ul class="steps"><li><b>Walking + Running Distance</b>: <code>km</code> ו-<code>km_dates</code></li><li><b>Flights Climbed</b>: <code>flights</code> ו-<code>flights_dates</code></li><li><b>Active Energy</b>: <code>active_kcal</code> ו-<code>active_kcal_dates</code></li></ul>` + p("שינה, דופק, HRV וסטרס מגיעים רק מהשעון. לאייפון אין חיישן שמודד אותם, ולכן לילה בלי השעון יישאר ריק.", 12))}
+    ${sec("3. לא חובה: עוד מדדים", p("כל מדד הוא פעולת <bdi>Find Health Samples</bdi> משלו, עם אותם מסננים ו-<b>Group By Hour</b> (כדי שהשליחה לא תהיה גדולה מדי), ושתי שורות במילון <code>day</code>:") + `<ul class="steps"><li><b>Walking + Running Distance</b>: <code>km</code> ו-<code>km_dates</code></li><li><b>Flights Climbed</b>: <code>flights</code> ו-<code>flights_dates</code></li><li><b>Active Energy</b>: <code>active_kcal</code> ו-<code>active_kcal_dates</code></li></ul>` + p("שינה, דופק, HRV וסטרס מגיעים רק מהשעון. לאייפון אין חיישן שמודד אותם, ולכן לילה בלי השעון יישאר ריק.", 12))}
     <div class="sec"><h2>שם קיצור הדרך</h2></div><div class="card" style="margin-top:0"><input class="field" id="scIn" value="${esc(scName())}" aria-label="שם קיצור הדרך"><div class="tiny mut" style="margin-top:8px">בדיוק כמו באפליקציית Shortcuts. הכפתור "למשוך עכשיו" מפעיל אותו לפי השם.</div></div>`);
   $("scIn").addEventListener("change", ev => { pref.set("shortcut", ev.target.value.trim() || "בריאות לדשבורד"); toast("השם נשמר"); });
 }

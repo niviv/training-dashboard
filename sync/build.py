@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 MAX_STREAMS_PER_RUN = 40
 KEEP_CURVES = 7        # days of heart rate, Body Battery and sleep-stage curves kept for the app
+KEEP_MINUTES = 14      # days of iPhone minutes kept; older days keep only the result
 INTRADAY_V = 3         # raise to fetch the whole week of curves again once
 
 
@@ -210,8 +211,10 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
         print(f"Streams: fetched {fetched}, failed {failed}, still missing {max(0, len(missing) - fetched)}")
 
     # Steps, distance, floors and calories: the watch while worn, the iPhone in the holes
-    data["mix"] = wear.mix(data["off"], data["apple_h"])
-    print(f"Watch wear known for {len(data['mix'])} days; iPhone by the hour for {len(data['apple_h'])} days")
+    data["mix"] = wear.mix(data["off"], data["apple_h"], data.get("mix"))
+    keep = (readiness.local_now(now).date() - timedelta(days=KEEP_MINUTES)).isoformat()
+    data["apple_h"] = {d: v for d, v in data["apple_h"].items() if d >= keep}
+    print(f"Watch wear known for {len(data['mix'])} days; iPhone with time of day for {len(data['apple_h'])} days")
 
     # Readiness for the last 60 days (as of 07:00 each day, so it only changes when its inputs do)
     local = readiness.local_now(now)

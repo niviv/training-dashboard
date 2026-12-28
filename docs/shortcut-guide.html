@@ -196,13 +196,13 @@ const SHORT = [
 const AUTO = [
   { id: 'u1', ic: 'clock', c: 'auto', t: 'Automation ← +', he: 'אוטומציה ← אוטומציה חדשה', rows: [row('טריגר', 'App (אפליקציה)'), row('Choose', 'Garmin Connect, או אפליקציה אחרת שנפתחת כמה פעמים ביום'), row('מתי', 'Is Opened (נפתחת)')] },
   { id: 'u2', ic: 'clock', c: 'auto', t: 'Run Immediately', he: 'הפעלה מיידית', b: 'בלי אישור לפני הרצה, ובלי התראה. לבחור את הקיצור "בריאות לדשבורד". אם נשארה אוטומציה ישנה לפי שעה, למחוק אותה.' },
-  { id: 'u3', ic: 'heart', c: 'health', t: 'מומלץ: שבוע שלם במקום יום אחד', b: 'כך כל יום נסגר עם המספר המלא, וההשוואה לשעון מדויקת. בפעולה Find Health Samples של Steps:', rows: [row('Start Date', 'is in the last · 7 · days'), row('Group by', 'Day'), row('תנאי נוסף', 'Source · is · האייפון שלך'), row('למחוק', 'Calculate Statistics שאחריה'), row('steps במילון', 'Health Samples · Value'), row('date במילון', 'Health Samples · Start Date')] }
+  { id: 'u3', ic: 'heart', c: 'health', t: 'לפי שעות, שבוע אחורה', b: 'כך האייפון משלים בדיוק את השעות שבהן השעון לא היה על היד. בפעולה Find Health Samples של Steps:', rows: [row('Start Date', 'is in the last · 7 · days'), row('Group By', 'Hour'), row('תנאי נוסף', 'Source · is · האייפון שלך'), row('למחוק', 'Calculate Statistics שאחריה'), row('steps במילון', 'Health Samples · Value'), row('date במילון', 'Health Samples · Start Date · Time Format: Short')] }
 ];
 
 const TEST = [
   { id: 'v1', ic: 'play', c: 'web', t: 'להריץ ידנית פעם אחת', b: 'לחיצה על קיצור הדרך. בפעם הראשונה iOS שואל אם לאפשר גישה ל-Health ול-api.github.com: לאשר הכול. תשובה ריקה = הצלחה.' },
   { id: 'v2', ic: 'globe', c: 'web', t: 'ריצה ירוקה ב-GitHub', b: 'בדף הריצות של apple-health (כפתור למטה) מופיעה ריצה חדשה תוך דקה. בלוג: "Apple Health: 2 day(s), fields: ..."' },
-  { id: 'v3', ic: 'check', c: 'auto', t: 'באפליקציה, תוך דקה-שתיים', b: 'במסך "היום", למטה: "שעון מול אייפון". יום שנקרא לפני 22:30 מסומן "יום חלקי" ולא מושווה.' }
+  { id: 'v3', ic: 'check', c: 'auto', t: 'באפליקציה, תוך דקה-שתיים', b: 'במסך "היום", למטה: "שעון ואייפון". בהגדרות ← iPhone כתוב אם הנתונים מגיעים לפי שעות.' }
 ];
 
 const FAQ = [

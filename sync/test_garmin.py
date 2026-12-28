@@ -13,6 +13,7 @@ import build  # noqa: E402
 import crypto_box  # noqa: E402
 import garmin_sync as g  # noqa: E402
 import readiness  # noqa: E402
+import wear  # noqa: E402
 
 TODAY = readiness.local_today().isoformat()
 YDAY = (readiness.local_today() - timedelta(days=1)).isoformat()
@@ -93,6 +94,31 @@ class Shape(unittest.TestCase):
         self.assertEqual({b[0] - a[0] for a, b in zip(hr, hr[1:])}, {2, 4})
         self.assertEqual([v for _, v in g.thin(hr, 10)], [62, 67, 72])
         self.assertNotIn(YDAY, c)
+
+    def test_when_the_watch_was_worn(self):
+        off = g.fetch(3, getter=fake_getter)["off"]
+        self.assertEqual(off, {TODAY: [[0, 660], [688, 885]]})             # heart rate 11:00-11:28, synced at 14:45
+        self.assertEqual(wear.gaps(range(0, 1440, 2), 1440), [])
+        self.assertEqual(wear.gaps([*range(0, 600, 2), *range(615, 900, 2)], 900), [])             # 15 minutes: still worn
+        self.assertEqual(wear.gaps([], 1440), [[0, 1440]])
+        self.assertEqual(g.day_end(YDAY, TODAY, f"{YDAY}T12:00"), 1440)
+        self.assertIsNone(g.day_end(TODAY, TODAY, None))
+
+    def test_iphone_only_fills_the_holes(self):
+        hours = {"steps": [0] * 9 + [1000, 600, 500] + [0] * 12, "km": [0] * 10 + [0.5] + [0] * 13}
+        self.assertEqual(wear.mix({YDAY: [[600, 690]]}, {YDAY: hours}), {YDAY: {"off": [[600, 690]], "add": {"steps": 850, "km": 0.5}}})
+        self.assertEqual(wear.mix({YDAY: []}, {YDAY: hours})[YDAY]["add"], {"steps": 0, "km": 0})   # worn all day: nothing from the phone
+        self.assertNotIn("add", wear.mix({YDAY: [[0, 90]]}, {})[YDAY])
+
+    def test_late_watch_sync_is_not_counted_twice(self):
+        old, before = {"2026-12-20": [[718, 1440]], "2026-12-19": [[0, 60]]}, {"2026-12-20": {"steps": 4000}, "2026-12-19": {"steps": 7000}}
+        now = {"2026-12-20": {"steps": 9000}, "2026-12-19": {"steps": 7000}}
+        self.assertEqual(wear.refresh(old, {}, before, now), {"2026-12-19": [[0, 60]]})                    # total grew, holes unknown again
+        self.assertEqual(wear.refresh(old, {"2026-12-20": []}, before, now)["2026-12-20"], [])
+
+    def test_empty_heart_rate_on_a_worn_day_is_not_a_hole(self):
+        off = g.fetch(3, getter=lambda p, q: {} if "dailyHeartRate" in p else fake_getter(p, q))["off"]
+        self.assertNotIn(TODAY, off)                                       # 12,034 steps were counted, so it was worn
 
     def test_night_stages(self):
         r = g.fetch(3, getter=fake_getter)

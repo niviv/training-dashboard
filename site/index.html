@@ -130,6 +130,7 @@ nav.tabbar .plus svg { color: inherit !important; width: 26px; height: 26px; str
 .pair { display: grid; grid-template-columns: 68px 1fr auto; gap: 6px 10px; align-items: center; margin-top: 9px; font-size: 13px; color: var(--ink2); }
 .pair .bar { height: 10px; border-radius: 5px; background: var(--raise); direction: ltr; overflow: hidden; } .pair .bar i { display: block; height: 100%; border-radius: 5px; } .pair b { color: var(--ink); min-width: 46px; text-align: left; }
 .tag { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; background: var(--raise); white-space: nowrap; } .tag i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--ink3)); }
+.wear { position: relative; direction: ltr; height: 16px; border-radius: 8px; background: var(--raise); overflow: hidden; margin-top: 10px; } .wear i { position: absolute; top: 0; bottom: 0; } .wearx { direction: ltr; display: flex; justify-content: space-between; font-size: 11px; color: var(--ink3); margin-top: 4px; } .x .top small { font-size: 12px; color: var(--ink2); font-weight: 600; }
 .notice { display: flex; gap: 11px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: var(--r2); padding: 13px 14px; margin-top: 12px; font-size: 14px; line-height: 1.5; } .notice svg { color: var(--warn); margin-top: 1px; } .notice.fine svg { color: var(--good); } .notice b { display: block; } .notice .mut { font-size: 13px; }
 .notice button { color: var(--track); font-weight: 750; margin-top: 6px; display: inline-block; padding: 4px 0; }
 
@@ -179,6 +180,10 @@ details.tbl { margin-top: 4px; font-size: 12px; color: var(--ink3); } details.tb
 .stg .r { display: flex; align-items: baseline; gap: 8px; } .stg .r i { width: 10px; height: 10px; border-radius: 3px; align-self: center; } .stg .nm { font-weight: 700; } .stg .r b { font-size: 19px; font-weight: 800; margin-inline-start: auto; } .stg .r .pc { color: var(--ink2); font-size: 13px; min-width: 36px; text-align: left; }
 .stg .bar { position: relative; direction: ltr; height: 12px; border-radius: 6px; background: var(--raise); margin-top: 9px; } .stg .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 6px; } .stg .bar u { position: absolute; top: -4px; bottom: -4px; border: 1.5px dashed var(--ink2); border-radius: 6px; }
 .stg .rg { font-size: 12.5px; color: var(--ink2); margin-top: 8px; }
+
+.ex summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; } .ex summary::-webkit-details-marker { display: none; } .ex summary svg { width: 16px; height: 16px; color: var(--ink3); transition: transform .2s; flex: none; } .ex[open] summary svg { transform: rotate(180deg); }
+.list .ex { border-bottom: 1px solid var(--line); } .list .ex:last-child { border-bottom: 0; } .list .ex summary { padding: 14px 16px; } .list .ex .nm { flex: 1; font-weight: 650; min-width: 0; } .list .ex summary b { font-size: 19px; font-weight: 800; } .list .ex summary b small { font-size: 12px; color: var(--ink2); margin-inline-start: 3px; } .list .ex .exb { padding: 0 16px 14px; }
+.ex.in summary { font-size: 13px; font-weight: 700; color: var(--sleep); padding: 9px 0 2px; gap: 4px; } .exb p { font-size: 14px; line-height: 1.6; color: var(--ink2); margin-top: 8px; } .exb p:first-child { color: var(--ink); } .exb b { display: block; color: var(--ink); font-size: 13px; }
 
 /* ---------- full pages over the tabs ---------- */
 #page { position: fixed; inset: 0; background: var(--bg); overflow-y: auto; z-index: 20; padding: calc(var(--safe-t) + 8px) 16px calc(var(--safe-b) + 28px); animation: rise .22s ease; -webkit-overflow-scrolling: touch; } #page > div { max-width: 560px; margin: 0 auto; }
@@ -636,6 +641,7 @@ const FIELDS = ["start","sport","virtual","cat","name","min","km","elev","load",
 const SPORTS = { R: "ריצה", B: "רכיבה", S: "שחייה", W: "הליכה", O: "אחר" };
 const CAT = { easy: "קל", int: "אינטרוולים", tempo: "טמפו", long: "ארוך", race: "מרוץ" };
 const ICON = {
+  down: '<path d="M6 9l6 6 6-6"/>',
   R: '<path d="M13 4a2 2 0 1 0 0 .01M7 21l3-6 3 2v5M10 15l1-5 4 3 3-1M8 10l3-2"/>',
   B: '<circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-8h5l3 8M10 8l3 8h-3M14 5h2"/>',
   S: '<path d="M3 17c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0M3 13c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0M15 4a2 2 0 1 0 0 .01M8 10l3-4 3 3"/>',
@@ -779,27 +785,26 @@ function parseActs(acts, ids) {
 /* ================= cross-checking the watch (Garmin) and the iPhone (Apple Health) ================= */
 // An iPhone without an Apple Watch measures only these three by itself. Everything else in Health comes from other apps.
 const SHARED = { steps: ["צעדים", "steps", "steps", nf, ""], km: ["מרחק", "km", "km", v => v.toFixed(1), "ק״מ"], floors: ["קומות", "floors", "flights", nf, ""] };
-const DAY_CLOSED = "22:30";                      // a reading from this hour on counts as the whole day
-/* When the iPhone was read for that day, and whether that covers the whole day. */
-function appleRead(day) {
-  const at = S.appleMeta[day];
-  return at ? { at: at.slice(11, 16), on: at.slice(0, 10), full: at.slice(0, 10) > day || at.slice(11, 16) >= DAY_CLOSED } : { at: null, full: false };
+/* When the watch was off the wrist, in words: the three longest stretches. */
+function offText(off) {
+  if (sum(off.map(([a, b]) => b - a)) >= 1380) return "כל היום";
+  const top = [...off].sort((x, y) => (y[1] - y[0]) - (x[1] - x[0])).slice(0, 3).sort((x, y) => x[0] - y[0]).map(([a, b]) => `\u2066${clock(a)}–${clock(b)}\u2069`);
+  return "ב-" + top.join(", ") + (off.length > 3 ? " ועוד" : "");
 }
-/* One value from two sources: {v, src: "g"|"a"|"both", g, a, state, why} */
+/* One value from two devices: the watch while it was worn, the iPhone only while it was not (sync/wear.py finds when).
+   {v, src: "g"|"a"|"both", g, a, add, off, tag, why} */
 function fuse(day, m) {
-  const [, gk, ak] = SHARED[m], g = S.garmin[day]?.[gk] ?? null, a = S.apple[day]?.[ak] ?? null;
+  const [, gk, ak, fmt] = SHARED[m], g = S.garmin[day]?.[gk] ?? null, a = S.apple[day]?.[ak] ?? null, mix = S.data.mix?.[day], off = mix?.off, add = mix?.add?.[ak] ?? null;
   if (g == null && a == null) return null;
-  if (a == null) return { v: g, src: "g", g, a, state: "one", why: "רק השעון מדד ביום הזה." };
-  if (g == null) return { v: a, src: "a", g, a, state: "one", why: "אין נתון מהשעון, אז המספר מהאייפון." };
-  const r = appleRead(day), isToday = day === today(), hi = Math.max(g, a), gap = hi ? Math.abs(g - a) / hi : 0;
-  if (!r.full || isToday) {
-    const when = r.at ? `נקרא ב-${r.at}` : "נקרא לפני סוף היום";
-    return { v: hi, src: a > g ? "a" : "g", g, a, state: "part", why: `המספר מהאייפון חלקי (${when}), ולכן עוד לא משווים.` };
-  }
-  if (gap <= 0.1 || Math.abs(g - a) <= (m === "steps" ? 250 : m === "km" ? 0.3 : 1)) return { v: hi, src: "both", g, a, state: "ok", why: "שני המכשירים מסכימים." };
-  if (a > g * 1.7 && m === "steps" && g > 3000) return { v: g, src: "g", g, a, state: "bad", why: "האייפון גבוה בהרבה. כנראה Health סופר גם את השעון וגם את הטלפון, ולכן לקחנו את השעון." };
-  if (a > g) return { v: a, src: "a", g, a, state: gap <= 0.25 ? "near" : "bad", why: "האייפון ספר יותר. כנראה השעון לא היה על היד כל היום, ולכן לקחנו את האייפון." };
-  return { v: g, src: "g", g, a, state: gap <= 0.25 ? "near" : "bad", why: "השעון ספר יותר. כנראה הטלפון לא היה עליך כל היום, ולכן לקחנו את השעון." };
+  const at = S.appleMeta[day], late = add != null && off.length && at && at.slice(0, 10) <= day && +at.slice(11, 13) * 60 + +at.slice(14, 16) < off[off.length - 1][1] ? ` האייפון נקרא לאחרונה ב-${n(at.slice(11, 16))}, והשאר יושלם בקריאה הבאה.` : "";
+  const out = (v, src, tag, why) => ({ v, src, g, a, add, off, tag, why });
+  if (g == null) return out(a, "a", "phone", "אין נתון מהשעון ביום הזה, אז המספר מהאייפון.");
+  if (!off) return out(g, "g", "watch", "לא ידוע מתי השעון היה על היד ביום הזה, אז המספר מהשעון.");
+  if (!off.length) return out(g, "g", "watch", "השעון היה על היד כל הזמן, אז המספר רק ממנו.");
+  if (add != null) return add > 0 ? out(g + add, "both", "mix", `השעון לא היה על היד ${offText(off)}. רק לשעות האלה נוספו ${n(fmt(add))} מהאייפון.${late}`)
+    : out(g, "g", "watch", `השעון לא היה על היד ${offText(off)}${late ? "." + late : ", וגם האייפון לא מדד אז כלום."}`);
+  if (a != null && a > g && sum(off.map(([x, y]) => y - x)) >= 1320) return out(a, "a", "phone", "השעון כמעט לא היה על היד ביום הזה, אז המספר מהאייפון.");
+  return out(g, "g", "need", `השעון לא היה על היד ${offText(off)}. כדי להשלים את השעות האלה, האייפון צריך לשלוח נתונים לפי שעות.`);
 }
 
 function open(data, key, again) {
@@ -819,6 +824,9 @@ function open(data, key, again) {
     if (w.sleep == null && a.sleep_h != null) w.sleep = a.sleep_h;
     if (w.w == null && a.weight != null) w.w = a.weight;
     if (w.kcal_act == null && a.active_kcal != null) w.kcal_act = a.active_kcal;
+  }
+  for (const [d, x] of Object.entries(data.mix || {})) {         // calories the iPhone counted while the watch was off
+    const w = S.well[d], add = x.add?.active_kcal; if (add > 0 && w && S.garmin[d]?.kcal_act != null) { w.kcal_act += add; if (w.kcal != null) w.kcal += add; }
   }
   for (const w of Object.values(S.well)) if (w.kcal != null || w.kcal_act != null) w.kcal_all = w.kcal ?? w.kcal_act;
   for (const d of Object.keys(S.well)) for (const m of Object.keys(SHARED)) { const f = fuse(d, m); if (f) S.well[d][m] = f.v; }
@@ -1136,7 +1144,7 @@ function curveOf(d, k) {
 }
 /* Calories of one day: everything burned, and how much of it by moving. */
 function kcalHTML(d) {
-  const g = S.garmin[d] || {}, act = g.kcal_act, rest = act != null ? Math.max(0, g.kcal - act) : null;
+  const g = { ...S.garmin[d], kcal: S.well[d]?.kcal, kcal_act: S.well[d]?.kcal_act }, act = g.kcal_act, rest = act != null ? Math.max(0, g.kcal - act) : null;
   const upTo = d === today() && g.asof?.slice(0, 10) === d ? `עד ${g.asof.slice(11)}` : "";
   return mhead("flame", "var(--kcal)", d === today() ? "קלוריות היום" : "קלוריות", nf(g.kcal), "סה״כ", act != null ? `פעילות <b class="num">${nf(act)}</b><br>${Math.round(act / (g.kcal || 1) * 100)}% מהסך הכול` : upTo)
     + (act != null ? stack([["", act, "var(--kcal)"], ["", rest, "var(--z1)"]]) + `<div class="keys"><span><i style="background:var(--kcal)"></i>פעילות <b class="num">${nf(act)}</b></span><span><i style="background:var(--z1)"></i>מנוחה <b class="num">${nf(rest)}</b></span>${upTo ? `<span>${upTo}</span>` : ""}</div>` : "");
@@ -1154,7 +1162,7 @@ function viewHome() {
   h += `<div class="card track">${lanesSVG([[(steps?.v || 0) / goal, "var(--steps)"], [(w.kcal_act || 0) / kg, "var(--kcal)"], [im / ig, "var(--im)"]], steps ? nf(steps.v) : "–", `צעדים מתוך ${nf(goal)}`)}
     <div class="legend3">
       <button data-go="m/steps/7"><span class="k"><i style="background:var(--steps)"></i>צעדים</span><b class="num">${Math.round((steps?.v || 0) / goal * 100)}%</b>${steps ? srcTag(steps) : '<span class="g">אין נתון</span>'}</button>
-      <button data-go="m/kcal/7"><span class="k"><i style="background:var(--kcal)"></i>קל׳ פעילות</span><b class="num">${w.kcal_act != null ? nf(w.kcal_act) : "–"}</b><span class="g">${g.kcal != null ? `מתוך ${n(nf(g.kcal))}` : `יום רגיל: ${n(nf(kg))}`}</span></button>
+      <button data-go="m/kcal/7"><span class="k"><i style="background:var(--kcal)"></i>קל׳ פעילות</span><b class="num">${w.kcal_act != null ? nf(w.kcal_act) : "–"}</b><span class="g">${g.kcal != null ? `מתוך ${n(nf(w.kcal))}` : `יום רגיל: ${n(nf(kg))}`}</span></button>
       <button data-go="m/im/7"><span class="k"><i style="background:var(--im)"></i>דק׳ עצימות</span><b class="num">${nf(im)}</b><span class="g">7 ימים, יעד ${n(ig)}</span></button></div></div>`;
   S.after.push(() => requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll(".lane.v").forEach(p => { p.style.strokeDasharray = `${p.dataset.q} 1000`; }))));
 
@@ -1190,25 +1198,34 @@ function viewHome() {
 
   const wk = Array.from({ length: 7 }, (_, i) => addDays(d, i - 6)), avg = median(wk.map(x => S.well[x]?.steps).filter(x => x != null));
   h += `<div class="sec"><h2>צעדים בשבוע</h2><span>${avg ? `ביום טיפוסי ${n(nf(avg))}` : ""}</span></div>` + chartCard("cWk", "", "", (el, head) => barChart(el, wk.map(x => ({ x: fromKey(x), y: S.well[x]?.steps ?? null })), { name: "צעדים", color: "var(--steps)", goal, fmt: nf, head, xlab: x => x.toLocaleDateString("he-IL", { weekday: "narrow" }), when: x => x.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "numeric" }) }), "", "m/steps/7");
-  return h + `<div class="sec"><h2>שעון מול אייפון</h2><button data-go="phone">איך זה עובד</button></div>` + crossHTML(d);
+  return h + `<div class="sec"><h2>שעון ואייפון</h2><button data-go="phone">איך זה עובד</button></div>` + crossHTML(d);
 }
-const ST = { ok: ["תואם", "var(--good)"], near: ["פער קטן", "var(--warn)"], bad: ["פער גדול", "var(--bad)"], part: ["יום חלקי", "var(--ink3)"], one: ["מקור אחד", "var(--ink3)"] };
+const ST = { watch: ["מהשעון", "var(--good)"], mix: ["הושלם מהאייפון", "var(--im)"], phone: ["מהאייפון", "var(--im)"], need: ["חסרות שעות", "var(--warn)"] };
+/* The day as one strip: when the watch was worn. */
+function wearHTML(d) {
+  const off = S.data.mix?.[d]?.off; if (!off) return "";
+  const asof = S.garmin[d]?.asof, end = d === today() && asof?.slice(0, 10) === d ? +asof.slice(11, 13) * 60 + +asof.slice(14, 16) : d === today() ? (off.length ? off[off.length - 1][1] : 1440) : 1440, lost = sum(off.map(([a, b]) => b - a));
+  const seg = (a, b, c) => `<i style="left:${a / 14.4}%;width:${Math.max(.6, (b - a) / 14.4)}%;background:${c}"></i>`;
+  return `<div class="x"><div class="top"><span>השעון על היד</span><b class="num">${hhmm(end - lost)}<small> שע׳</small></b></div><div class="wear" role="img" aria-label="${lost ? "לא על היד " + offText(off) : "כל הזמן"}">${seg(0, end, "var(--steps)")}${off.map(([a, b]) => seg(a, b, "var(--im)")).join("")}</div>
+    <div class="wearx num"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div><div class="keys"><span><i style="background:var(--steps)"></i>שעון</span><span><i style="background:var(--im)"></i>לא על היד, האייפון משלים</span></div></div>`;
+}
 function crossHTML(d) {
   const rows = Object.entries(SHARED).map(([m, [name, , , fmt]]) => {
-    const f = fuse(d, m); if (!f || (f.a == null && m !== "steps")) return ""; const top = Math.max(f.g || 0, f.a || 0) || 1, [st, c] = ST[f.state];
-    const line = (label, v) => `<span>${label}</span><span class="bar"><i style="width:${(v || 0) / top * 100}%;background:${v === f.v ? "var(--steps)" : "var(--ink3)"}"></i></span><b class="num">${v == null ? "–" : fmt(v)}</b>`;
-    return `<div class="x"><div class="top"><span>${name}</span><span class="tag" style="--c:${c}"><i></i>${st}</span></div><div class="pair">${line("Garmin", f.g)}${line("iPhone", f.a)}</div><div class="why">${f.why}</div></div>`;
+    const f = fuse(d, m); if (!f || (f.a == null && m !== "steps")) return ""; const top = f.v || 1, [st, c] = ST[f.tag];
+    const line = (label, v, col) => `<span>${label}</span><span class="bar"><i style="width:${Math.min(100, (v || 0) / top * 100)}%;background:${col}"></i></span><b class="num">${v == null ? "–" : fmt(v)}</b>`;
+    const phone = f.tag === "phone" ? f.a : f.add;
+    return `<div class="x"><div class="top"><span>${name} <b class="num">${fmt(f.v)}</b></span><span class="tag" style="--c:${c}"><i></i>${st}</span></div><div class="pair">${line("מהשעון", f.g, f.tag === "phone" ? "var(--ink3)" : "var(--steps)")}${phone != null ? line("מהאייפון", phone, "var(--im)") : ""}</div><div class="why">${f.why}</div></div>`;
   }).join("");
   const a = appleStatus();
-  return `<div class="card">${rows || '<div class="empty">אין נתונים ליום הזה</div>'}</div>${a.stale ? `<div class="notice">${ic("phone")}<div><b>${a.text}</b><span class="mut">${a.why}</span><br><button data-go="phone">לתקן את זה</button></div></div>` : `<div class="state ok" style="margin-inline:4px">${ic("okc")}<span>${a.text}</span></div>`}`;
+  return `<div class="card">${wearHTML(d)}${rows || '<div class="empty">אין נתונים ליום הזה</div>'}</div>${a.stale ? `<div class="notice">${ic("phone")}<div><b>${a.text}</b><span class="mut">${a.why}</span><br><button data-go="phone">לתקן את זה</button></div></div>` : `<div class="state ok" style="margin-inline:4px">${ic("okc")}<span>${a.text}</span></div>`}`;
 }
 /* What to say about the iPhone feed, in words, not "error". */
 function appleStatus() {
   const metas = Object.values(S.appleMeta).sort(), last = metas[metas.length - 1], lastDay = Object.keys(S.apple).sort().pop();
   if (!lastDay) return { stale: true, text: "האייפון עוד לא מחובר", why: "קיצור דרך אחד שולח את הנתונים מ-Health." };
   if (!last) return { stale: true, text: `לא הגיעו נתונים מהאייפון מאז ${fmtShort(fromKey(lastDay))}`, why: "כנראה האוטומציה רצה כשהאייפון נעול, ואז אין לה גישה ל-Health." };
-  const age = (Date.now() - new Date(last)) / 36e5, when = `${last.slice(0, 10) === today() ? "היום" : fmtShort(fromKey(last.slice(0, 10)))} ב-${last.slice(11, 16)}`;
-  return age > 36 ? { stale: true, text: `לא הגיעו נתונים מהאייפון מאז ${when}`, why: "כנראה האוטומציה רצה כשהאייפון נעול, ואז אין לה גישה ל-Health." } : { stale: false, text: `האייפון נקרא לאחרונה ${when}` };
+  const old = "האוטומציה לא רצה, או רצה כשהאייפון נעול, ואז אין לה גישה ל-Health.", age = (Date.now() - new Date(last)) / 36e5, when = `${last.slice(0, 10) === today() ? "היום" : fmtShort(fromKey(last.slice(0, 10)))} ב-${last.slice(11, 16)}`;
+  return age > 36 ? { stale: true, text: `לא הגיעו נתונים מהאייפון מאז ${when}`, why: old } : { stale: false, text: `האייפון נקרא לאחרונה ${when}` };
 }
 
 /* ================= one metric over time ================= */
@@ -1268,7 +1285,7 @@ function pageMetric(key, range) {
     return top + metricChart("mx", key, range, top ? "לאורך זמן" : undefined, undefined, "")
       + (!v.length ? "" : facts([[m.f(sum(v) / v.length), `ממוצע ב-${last.length} ימים`], [m.f(best), m.low ? "הנמוך ביותר" : "הגבוה ביותר"],
         key === "kcal" ? [act.length ? nf(sum(act) / act.length) : null, "מזה פעילות, בממוצע"] : [m.goal ? `${last.filter(x => S.well[x][m.k] >= m.goal(x)).length}/${last.length}` : m.f(median(v)), m.goal ? "ימים מעל הקו" : "יום טיפוסי"]]))
-      + (SHARED[key] ? `<div class="sec"><h2>שני המקורות</h2><span>${fmtShort(fromKey(d))}</span></div>${crossHTML(d)}` : "");
+      + (SHARED[key] ? `<div class="sec"><h2>מאיפה המספר</h2><span>${fmtShort(fromKey(d))}</span></div>${crossHTML(d)}` : "");
   }, r => pageMetric(key, r));
 }
 /* One day, minute by minute, with a window of 24 hours down to one. */
@@ -1317,7 +1334,30 @@ function pageChart(key, range) {
 }
 
 /* ================= sleep in detail ================= */
+/* What each number means. {what, why, range, low (what makes it worse and what helps), trust} */
+const SLEEP_INFO = {
+  score: {"what": "ציון של Garmin מ-0 עד 100 שמסכם כמה זמן נמשכה השינה וכמה טובה היא הייתה: שלבי שינה, סטרס, תזוזות ויקיצות.", "why": "שינה מספקת וטובה עוזרת להפיק יותר מהאימונים, והציון נותן תמונה מהירה של הלילה.", "range": "90 ומעלה מצוין, 80 עד 89 טוב, 60 עד 79 בינוני, ומתחת ל-60 חלש.", "low": "לילה קצר, הרבה זמן ערות או סטרס גבוה בשינה מורידים את הציון. כדאי לבדוק בפירוט איזה מרכיב ירד ולטפל בו, ולא בציון עצמו.", "trust": "Garmin לא מפרסמת את הנוסחה המלאה, וחלק מהציון נשען על שלבי שינה משוערים, ולכן עדיף להסתכל על מגמה של כמה שבועות."},
+  asleep: {"what": "כמה זמן נמשכה השינה עצמה, בלי הזמן שבו השעון זיהה ערות.", "why": "בשינה הגוף מתאושש מהאימונים, ולכן משך השינה הוא הדבר הראשון שכדאי לבדוק.", "range": "ההמלצה לגיל 18 עד 60 היא 7 שעות או יותר בלילה, באופן קבוע.", "low": "קפאין מאוחר ואימון קשה שמסתיים פחות מ-4 שעות לפני השינה קשורים לשינה קצרה יותר. כדאי לשתות קפה מוקדם ביום, לסיים אימון קשה מוקדם יותר ולהקדים את הכניסה למיטה.", "trust": "השעון טוב יחסית בזיהוי שינה, אבל נוטה להוסיף זמן: בבדיקת מעבדה של דגם אחר של Garmin נוספו בממוצע כ-38 דקות."},
+  need: {"what": "הערכה של Garmin לכמה שעות שינה דרושות הלילה, לפי גיל, פעילות, שינה בלילות האחרונים, תנומות ו-HRV (השינויים הקטנים בזמן שבין פעימות הלב).", "why": "אחרי אימונים קשים הגוף צריך יותר שינה, והמספר עוזר לתכנן מתי להיכנס למיטה.", "range": "ההמלצה של Garmin נשארת תמיד בין 7 ל-9 שעות.", "low": "אימון קשה ולילות קצרים מעלים את הצורך, ותנומה יכולה להוריד אותו. אם הצטבר חוסר, כדאי להקדים את השינה או להוסיף שעה עד שעתיים בימים חופשיים.", "trust": "זו הערכה ולא מדידה, ולכן אם יש עייפות ביום גם אחרי שהושג היעד, כנראה דרושה יותר שינה."},
+  deep: {"what": "הזמן בשלב השינה העמוק ביותר, שבו הדופק והנשימה מאטים וקשה להתעורר.", "why": "בשלב הזה הגוף מתקן נזקים ומחזק את מערכת החיסון, והוא עוזר לשרירים להתאושש אחרי ריצה.", "range": "אצל מבוגרים בריאים בערך 13% עד 25% מהשינה, והחלק הזה נוטה לרדת עם הגיל.", "low": "קפאין מקצר את השינה העמוקה, ולכן כדאי לשתות את הקפה האחרון בערך 9 שעות לפני השינה. לא צריך לרדוף אחרי המספר: שינה ארוכה וקבועה חשובה יותר.", "trust": "זו הערכה מפרק היד ולא מדידה של גלי מוח, ובבדיקה של דגם Forerunner אחר השעון הראה פחות שינה עמוקה ממה שהייתה באמת."},
+  light: {"what": "הזמן בשלבי השינה הקלים, שבהם הגוף נרגע ומתכונן לשינה עמוקה.", "why": "זה החלק הגדול של הלילה, וחוקרים חושבים שהוא עוזר למוח לסדר זיכרונות מהיום.", "range": "אצל מבוגרים בערך 50% מהשינה.", "low": "אחוז גבוה הוא לא בעיה בפני עצמו, והוא עולה כשיש פחות שינה עמוקה או פחות REM (שלב החלומות). אין צורך לנסות להוריד אותו, ועדיף לשפר את משך השינה ואת הקביעות שלה.", "trust": "זו הערכה בלבד, ובבדיקות מעבדה שעוני Garmin נטו לסמן כשינה קלה גם שלבים אחרים."},
+  rem: {"what": "הזמן בשלב שבו רוב החלומות מתרחשים והמוח פעיל כמעט כמו בערות.", "why": "השלב הזה קשור לזיכרון ולעיבוד מידע, ואולי גם ללמידה של מיומנויות חדשות.", "range": "אצל מבוגרים בריאים בערך 20% עד 25% מהשינה.", "low": "אלכוהול מקצר את השלב הזה, כבר מכ-2 משקאות. קטעי REM מתארכים לקראת הבוקר, ולכן כדאי לא לקצר את סוף הלילה.", "trust": "זו הערכה בלבד, ובבדיקת מעבדה של דגם אחר של Garmin זוהה נכון רק כשליש מזמן ה-REM."},
+  awake: {"what": "כמה זמן בסך הכול השעון זיהה ערות במהלך הלילה.", "why": "שינה רציפה עוזרת להתאוששות, והרבה זמן ערות משאיר פחות זמן שינה לפני האימון הבא.", "range": "עד 20 דקות אחרי ההירדמות נחשב לילה טוב, ומעל 40 דקות כבר לא.", "low": "קפאין מאוחר מאריך את זמן הערות, וכדאי להימנע גם מארוחה כבדה ומאלכוהול קרוב לשינה. חדר קריר ושקט עוזר.", "trust": "השעון מפספס הרבה ערות, במיוחד כשנשארים לשכב בשקט, ולכן הזמן האמיתי עשוי להיות ארוך יותר."},
+  efficiency: {"what": "איזה חלק מהלילה היה שינה בפועל: זמן השינה חלקי זמן השינה ועוד זמן הערות.", "why": "המספר מראה אם הלילה היה רציף או מקוטע, גם כשמספר השעות נראה טוב.", "range": "85% ומעלה נחשב טוב, ומתחת ל-75% נחשב נמוך.", "low": "קפאין מאוחר מוריד את המספר, וגם יקיצות ארוכות. כדאי לשמור על שעות קבועות ועל חדר קריר ושקט.", "trust": "השעון נוטה לתת מספר גבוה מדי, בבדיקת מעבדה של דגם אחר של Garmin בכ-8%, כי הוא מפספס חלק מהערות."},
+  awake_n: {"what": "כמה פעמים השעון זיהה יקיצה במהלך הלילה.", "why": "יקיצות רבות שוברות את רצף השינה ופוגעות בהתאוששות.", "range": "יקיצה אחת לכל היותר של יותר מ-5 דקות נחשבת לילה טוב, ו-4 או יותר כבר לא.", "low": "כדאי לחפש מה חוזר בלילות עם הרבה יקיצות: קפאין מאוחר, ארוחה כבדה, אלכוהול, חום או רעש. מומלץ לשנות דבר אחד בכל פעם ולבדוק אם המספר יורד.", "trust": "יקיצות קצרות או שקטות לא תמיד מזוהות, ולכן המספר הוא הערכה."},
+  sleep_hr: {"what": "הדופק הממוצע בזמן השינה, בפעימות לדקה.", "why": "דופק גבוה מהרגיל בלילה יכול לרמוז שהגוף עדיין לא התאושש מאימון, מאלכוהול או מלחץ.", "range": "אצל מבוגרים לרוב 50 עד 75, ואצל מי שמתאמן הרבה לפעמים נמוך יותר, ולכן נכון להשוות רק לממוצע האישי.", "low": "אלכוהול, אימון קשה בערב, לחץ, מחסור בנוזלים וקפאין מאוחר מעלים את הדופק. אם הוא גבוה מהרגיל כמה לילות ברצף, כדאי להקל באימונים ולישון יותר.", "trust": "דופק הוא מהמדידות האמינות יותר בשעון, אבל לילה חריג אחד לא אומר הרבה."},
+  sleep_resp: {"what": "מספר הנשימות הממוצע בדקה בזמן השינה.", "why": "המספר די יציב מלילה ללילה, ולכן עלייה ברורה יכולה להיות סימן מוקדם שהגוף נלחם במחלה.", "range": "אצל רוב המבוגרים הבריאים 12 עד 19 נשימות בדקה, והכי חשוב להשוות לממוצע האישי.", "low": "זיהום בדרכי הנשימה יכול להעלות את המספר, והוא נוטה לעלות גם יחד עם הדופק. אם יש עלייה ברורה וגם הרגשה לא טובה, כדאי לוותר על אימון קשה.", "trust": "השעון מחשב את הנשימות מתוך הדופק, ולחץ על פרק היד בשינה יכול לתת מספר חריג, ולכן זה לא כלי לאבחון."},
+  sleep_stress: {"what": "מדד של Garmin מ-0 עד 100 שמראה כמה הגוף היה במתח או במנוחה בזמן השינה, לפי הדופק ו-HRV (השינויים הקטנים בזמן שבין פעימות הלב).", "why": "ככל שהמספר נמוך יותר, הגוף היה יותר במצב מנוחה והתאוששות לקראת האימון הבא.", "range": "0 עד 25 הוא מצב מנוחה, 26 עד 50 סטרס נמוך, 51 עד 75 בינוני ו-76 עד 100 גבוה.", "low": "אלכוהול, אימון קשה מאוחר, מחלה, קפאין ויום לחוץ יכולים להעלות את המספר. כדאי לסיים אימון קשה לפחות 4 שעות לפני השינה ולבדוק מה השתנה ביום שלפני.", "trust": "המדד מראה עומס על הגוף ולא מצב רוח, הוא לא יודע מה הסיבה, ונכון להשוות אותו רק ללילות הרגילים."},
+  hrv: {"what": "HRV הוא השינוי הקטן בזמן שבין פעימת לב אחת לבאה, באלפיות השנייה, בממוצע על כל השינה.", "why": "ירידה מתחת לרגיל יכולה לרמוז על עייפות, עומס אימונים או לחץ, ולעזור להחליט אם להקל באימון.", "range": "אין מספר אחד שנכון לכולם: משווים את הממוצע של 7 לילות לטווח האישי, שנבנה אחרי כ-3 שבועות, ולא לאנשים אחרים.", "low": "אלכוהול, אימון קשה מאוחר, לחץ ומחלה מורידים את המספר. אם הממוצע השבועי נמוך מהרגיל, כדאי כמה ימים קלים ויותר שינה.", "trust": "בדגם אחר של Garmin נמדדה סטייה ממוצעת של כ-11%, ולכן שינוי קטן בלילה אחד לא אומר הרבה, וגם ערך גבוה מהרגיל לא תמיד סימן טוב."},
+  nap: {"what": "שינה של פחות מ-3 שעות במהלך היום, מחוץ לשעות השינה הרגילות.", "why": "תנומה יכולה להוריד עייפות ולשפר ערנות, במיוחד אחרי לילה קצר.", "range": "ביום רגיל Garmin ממליצה על 10 עד 20 דקות ופחות מ-30, ובסקירה על ספורטאים הומלץ על 20 עד 90 דקות בין 13:00 ל-16:00.", "low": "תנומה ארוכה עלולה לפגוע בשינה בלילה, ולכן כדאי לקצר אותה ולישון באמצע היום. לפני אימון מומלץ להשאיר כ-30 דקות להתעורר לגמרי.", "trust": "תנומות קצרות לא תמיד מזוהות, השעון לא מודד בהן שלבי שינה, והן לא מחליפות שינה מספקת בלילה."},
+  restless: {"what": "דירוג של Garmin לכמה תזוזות והתהפכויות היו במהלך השינה.", "why": "הרבה תזוזות יכולות להוריד את איכות השינה וההתאוששות, גם בלי לזכור יקיצה.", "range": "הדירוג נע ממצוין עד חלש, וקצת תזוזה היא רגילה: במחקר על מבוגרים נמדדו בממוצע 1.6 שינויי תנוחה בשעה.", "low": "אין סיבה אחת ברורה לתזוזות. אפשר להתחיל מחדר קריר ושקט ומקפאין רק מוקדם ביום, ולבדוק אם הדירוג משתפר.", "trust": "Garmin לא מפרטת איך הדירוג מחושב, והוא נשען על תנועה של יד אחת, ולכן עדיף להתייחס רק לשינוי שחוזר לאורך זמן."},
+  regularity: {"what": "בכמה זמן שעת ההירדמות זזה בדרך כלל לפני או אחרי השעה הממוצעת.", "why": "שעות שינה קבועות חשובות לבריאות ולביצועים, ולא רק מספר השעות.", "range": "אין סף מוסכם בדקות: ככל שהמספר אחרי הסימן ± קטן יותר, השינה קבועה יותר.", "low": "לילות מאוחרים בסוף השבוע ומשמרות מגדילים את הפער, וכדאי לשמור על שעות שינה וקימה דומות בכל הימים. אם חסרה שינה מהשבוע, אפשר להוסיף שעה עד שעתיים ביום חופשי.", "trust": "המספר מתאר רק את שעת ההירדמות ולא את שעת הקימה, ולילה חריג אחד יכול להגדיל אותו מאוד כשיש מעט לילות."},
+};
+const infoHTML = k => { const x = SLEEP_INFO[k]; return !x ? "" : `<div class="exb"><p>${x.what} ${x.why}</p><p><b>מה מקובל</b>${x.range}</p><p><b>מה משפיע</b>${x.low}</p><p><b>כמה לסמוך על זה</b>${x.trust}</p></div>`; };
+/* A list where every row opens to its explanation: [[key, name, value, tag html]] */
+const explain = rows => { const l = rows.filter(x => x && x[2] != null && x[2] !== ""); return l.length ? `<div class="list">${l.map(([k, t, v, tag]) => `<details class="ex"><summary><span class="nm">${t}</span>${tag || ""}<b class="num">${v}</b>${ic("down")}</summary>${infoHTML(k)}</details>`).join("")}</div>` : ""; };
 const RATED = { EXCELLENT: ["מצוין", "var(--good)"], GOOD: ["טוב", "var(--good)"], FAIR: ["בינוני", "var(--warn)"], POOR: ["חלש", "var(--bad)"] };
+const spread = v => { const m = sum(v) / v.length; return Math.sqrt(sum(v.map(x => (x - m) ** 2)) / v.length); };
 const bedMinute = s => { const m = +s.slice(11, 13) * 60 + +s.slice(14, 16); return m >= 720 ? m - 1440 : m; };
 /* Stages through the night: one row per stage. rows: [[from, to, "d"|"l"|"r"|"a"]], minutes from midnight */
 function nightChart(el, rows) {
@@ -1346,6 +1386,7 @@ function pageSleep(range) {
     return metricChart("mx", "sleep", range, "שעות שינה", `הקו המקווקו: הצורך שלך, ${n(hhmm(need * 60))}`, "")
       + (days.length ? facts([[hhmm(avg(w.map(x => x.sleep)) * 60), `ממוצע ב-${days.length} לילות`], [score != null ? Math.round(score) : null, "ציון ממוצע"], [`${w.filter(x => x.sleep >= need).length}/${days.length}`, "לילות מעל הצורך"],
         [g.length ? clock(Math.round(avg(g.map(x => bedMinute(x.sleep_from))))) : null, "הירדמות, בממוצע"], [g.length ? clock(Math.round(avg(g.map(x => +x.sleep_to.slice(11, 13) * 60 + +x.sleep_to.slice(14, 16))))) : null, "התעוררות, בממוצע"]]) : "")
+      + (g.length >= 5 ? explain([["regularity", "כמה שעת השינה קבועה", `±${hm(spread(g.map(x => bedMinute(x.sleep_from))))}`]]) : "")
       + (st.length ? `<div class="card"><div class="ch-h"><div><h3>לילה ממוצע</h3><div class="note">לפי ${st.length} לילות עם פירוט שלבים</div></div></div>${stack(mean)}${keys(mean)}</div>` : "");
   }, again);
 
@@ -1361,11 +1402,14 @@ function pageSleep(range) {
     if (sl?.length) S.after.push(() => nightChart($("cNight"), sl));
     if (total) h += `<div class="sec"><h2>שלבי השינה</h2>${st.some(x => x.lo != null) ? "<span>המסגרת: הטווח המומלץ</span>" : ""}</div><div class="card" style="margin-top:0">${st.map(x => {
       const pc = Math.round(x.h / (x.k === "a" ? total : asleep || total) * 100), scale = 80, r = x.lo != null && x.hi != null;
-      return `<div class="stg"><div class="r"><i style="background:${x.c}"></i><span class="nm">${x.name}</span><b class="num">${hhmm(x.h * 60)}</b><span class="pc num">${pc}%</span></div><div class="bar"><i style="width:${Math.min(100, pc / scale * 100)}%;background:${x.c}"></i>${r ? `<u style="left:${x.lo / scale * 100}%;width:${(Math.min(scale, x.hi) - x.lo) / scale * 100}%"></u>` : ""}</div>${r ? `<div class="rg">${pc < x.lo ? "מתחת לטווח" : pc > x.hi ? "מעל הטווח" : "בטווח"} המומלץ, ${n(`${Math.round(x.lo)}–${Math.round(x.hi)}%`)}</div>` : ""}</div>`; }).join("")}</div>`;
-    h += facts([[g.awake_h != null && asleep ? Math.round(asleep / (asleep + g.awake_h) * 100) + "%" : null, "מהלילה ישנת"], [g.awake_n, "התעוררויות"], [g.sleep_hr != null ? Math.round(g.sleep_hr) : null, "דופק ממוצע"], [g.sleep_resp != null ? Math.round(g.sleep_resp) : null, "נשימות בדקה"],
-      [g.sleep_stress != null ? Math.round(g.sleep_stress) : null, "סטרס בשינה"], [w.hrv != null ? `${Math.round(w.hrv)}<small>ms</small>` : null, "HRV"], [g.nap_h ? hhmm(g.nap_h * 60) : null, "תנומה ביום"]]);
-    const rated = [["total", "משך השינה"], ["deep", "שינה עמוקה"], ["rem", "REM"], ["light", "שינה קלה"], ["awake", "התעוררויות"], ["restless", "תזוזות"], ["stress", "סטרס"]].filter(([k]) => RATED[g["sq_" + k]]);
-    if (rated.length) h += `<div class="sec"><h2>ממה הציון בנוי</h2></div><div class="list">${rated.map(([k, t]) => { const [l, c] = RATED[g["sq_" + k]]; return `<div class="set"><span>${t}</span><span class="tag" style="--c:${c}"><i></i>${l}</span></div>`; }).join("")}</div>`;
+      return `<div class="stg"><div class="r"><i style="background:${x.c}"></i><span class="nm">${x.name}</span><b class="num">${hhmm(x.h * 60)}</b><span class="pc num">${pc}%</span></div><div class="bar"><i style="width:${Math.min(100, pc / scale * 100)}%;background:${x.c}"></i>${r ? `<u style="left:${x.lo / scale * 100}%;width:${(Math.min(scale, x.hi) - x.lo) / scale * 100}%"></u>` : ""}</div>${r ? `<div class="rg">${pc < x.lo ? "מתחת לטווח" : pc > x.hi ? "מעל הטווח" : "בטווח"} המומלץ, ${n(`${Math.round(x.lo)}–${Math.round(x.hi)}%`)}</div>` : ""}<details class="ex in"><summary>מה זה אומר${ic("down")}</summary>${infoHTML({ d: "deep", l: "light", r: "rem", a: "awake" }[x.k])}</details></div>`; }).join("")}</div>`;
+    const rate = k => { const x = RATED[g["sq_" + k]]; return x ? `<span class="tag" style="--c:${x[1]}"><i></i>${x[0]}</span>` : ""; }, one = x => x != null ? Math.round(x) : null;
+    h += `<div class="sec"><h2>כל מדד ומה הוא אומר</h2><span>נגיעה פותחת הסבר</span></div>` + explain([
+      ["score", "ציון השינה", one(w.ss)], ["asleep", "משך השינה", hhmm(asleep * 60), rate("total")], ["need", "כמה הגוף צריך", need ? hhmm(need) : null],
+      ["efficiency", "כמה מהלילה באמת ישנת", g.awake_h != null && asleep ? Math.round(asleep / (asleep + g.awake_h) * 100) + "%" : null], ["awake_n", "התעוררויות", g.awake_n, rate("awake")],
+      ["restless", "תזוזות בשינה", RATED[g.sq_restless]?.[0]], ["hrv", "HRV בלילה", w.hrv != null ? `${one(w.hrv)}<small>ms</small>` : null], ["sleep_hr", "דופק ממוצע בשינה", one(g.sleep_hr)],
+      ["sleep_resp", "נשימות בדקה", one(g.sleep_resp)], ["sleep_stress", "סטרס בשינה", one(g.sleep_stress), rate("stress")], ["nap", "תנומה ביום", g.nap_h ? hhmm(g.nap_h * 60) : null]]);
+    if (g.sleep_h == null) h += `<div class="notice">${ic("phone")}<div><b>המספר מהאייפון</b><span class="mut">השעון לא מדד את הלילה הזה, ולכן אין שלבים, דופק ו-HRV.</span></div></div>`;
     return h;
   }, again);
   $("page").querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => { S.night = nights[at + Number(b.dataset.step)]; pageSleep(1); }));
@@ -1662,16 +1706,28 @@ async function drawMine() {                       // workouts sent from here, wi
 
 /* ================= iPhone data ================= */
 function pagePhone() {
-  const a = appleStatus(), days = Array.from({ length: 7 }, (_, i) => addDays(today(), -i)).filter(d => S.garmin[d] || S.apple[d]);
+  const a = appleStatus(), days = Array.from({ length: 7 }, (_, i) => addDays(today(), -i)).filter(d => S.garmin[d] || S.apple[d]), hourly = Object.keys(S.data.apple_h || {}).sort().pop(), hOk = hourly && hourly >= addDays(today(), -2);
+  const li = x => `<li>${x}</li>`, sec = (t, body, side = "") => `<div class="sec"><h2>${t}</h2>${side}</div><div class="card" style="margin-top:0">${body}</div>`, p = (t, top = 0) => `<p class="small mut" style="line-height:1.6;margin-top:${top}px">${t}</p>`;
   page("נתונים מהאייפון", `<div class="card" style="margin-top:0"><div class="state ${a.stale ? "no" : "ok"}" style="margin-top:0">${ic(a.stale ? "warn" : "okc")}<span><b style="color:var(--ink)">${a.text}</b>${a.why ? "<br>" + a.why : ""}</span></div>
+      <div class="state ${hOk ? "ok" : "no"}">${ic(hOk ? "okc" : "warn")}<span>${hOk ? "הנתונים מגיעים לפי שעות, כמו שצריך." : "<b style='color:var(--ink)'>עוד אין פירוט לפי שעות</b><br>בלי זה אי אפשר להשלים רק את הזמן בלי השעון. ההסבר למטה."}</span></div>
       <button class="btn" data-phone style="margin-top:14px">${ic("phone")} למשוך עכשיו</button><div class="tiny mut" style="margin-top:8px">מריץ את קיצור הדרך, ומעדכן גם את Garmin. חוזרים לכאן, והמסך יתעדכן לבד.</div></div>
-    <div class="sec"><h2>צעדים, 7 ימים</h2></div><div class="card" style="padding-block:4px">${days.map(d => { const f = fuse(d, "steps"); if (!f) return ""; const [st, c] = ST[f.state], r = appleRead(d);
-      return `<div class="x"><div class="top"><span>${fromKey(d).toLocaleDateString("he-IL", { weekday: "short", day: "numeric", month: "numeric" })}</span><span class="tag" style="--c:${c}"><i></i>${st}</span></div><div class="why" style="margin-top:4px">שעון ${n(f.g == null ? "–" : nf(f.g))} · אייפון ${n(f.a == null ? "–" : nf(f.a))}${f.a != null && !r.full ? ` (${r.at ? "עד " + n(r.at) : "חלקי"})` : ""} · נבחר ${n(nf(f.v))}</div></div>`; }).join("")}</div>
-    <div class="sec"><h2>שיתעדכן לבד, כמה פעמים ביום</h2></div><div class="card" style="margin-top:0"><p class="small mut" style="line-height:1.6">Health נעול כשהאייפון נעול, ולכן אוטומציה לפי שעה נכשלת בשקט. אוטומציה שרצה כשפותחים אפליקציה תמיד עובדת.</p><ol class="steps">
-      <li>באפליקציית <b>Shortcuts</b>: <b>Automation</b> ← <b>+</b></li><li><b>App</b> ← <b>Choose</b> ← אפליקציה שנפתחת כמה פעמים ביום, למשל <b>Garmin Connect</b>. להשאיר מסומן <b>Is Opened</b></li><li>לבחור <b>Run Immediately</b> ולכבות <b>Notify When Run</b></li><li><b>Next</b> ← לבחור את <b>${esc(scName())}</b></li></ol></div>
-    <div class="sec"><h2>שיישלח שבוע שלם, לא רק היום</h2></div><div class="card" style="margin-top:0"><p class="small mut" style="line-height:1.6">כך כל יום נסגר עם המספר המלא, וההשוואה לשעון מדויקת. בקיצור הדרך:</p><ol class="steps">
-      <li>ב-<b>Find Health Samples</b> של Steps: התנאי <b>Start Date</b> ← <b>is in the last</b> ← <b>7 days</b></li><li>באותה פעולה: <b>Group by</b> ← <b>Day</b></li><li>להוסיף תנאי <b>Source</b> ← <b>is</b> ← האייפון שלך (כדי לא לספור את השעון פעמיים)</li><li>למחוק את <b>Calculate Statistics</b> שאחריה</li>
-      <li>במילון <code>day</code>: ליד <code>steps</code> לבחור <b>Health Samples</b>, לגעת בו ולבחור <b>Value</b>. ליד <code>date</code> אותו משתנה, עם <b>Start Date</b></li></ol><p class="small mut" style="margin-top:12px;line-height:1.6">אפשר להוסיף באותה דרך גם מרחק וקומות. לכל אחד פעולת <bdi>Find Health Samples</bdi> משלו, ושתי שורות במילון:</p><ul class="steps"><li><b>Walking + Running Distance</b>: <code>km</code> ו-<code>km_dates</code></li><li><b>Flights Climbed</b>: <code>flights</code> ו-<code>flights_dates</code></li></ul></div>
+    ${sec("הכלל", p("כשהשעון על היד, המספר רק ממנו. כשהוא לא על היד, רק השעות האלה מושלמות מהאייפון. השעון מודד דופק כל 2 דקות, ולכן חור של 20 דקות או יותר בדופק אומר שהוא לא היה על היד."))}
+    <div class="sec"><h2>צעדים, 7 ימים</h2></div><div class="card" style="padding-block:4px">${days.map(d => { const f = fuse(d, "steps"); if (!f) return ""; const [st, c] = ST[f.tag];
+      return `<div class="x"><div class="top"><span>${fromKey(d).toLocaleDateString("he-IL", { weekday: "short", day: "numeric", month: "numeric" })} · <b class="num">${nf(f.v)}</b></span><span class="tag" style="--c:${c}"><i></i>${st}</span></div><div class="why" style="margin-top:4px">${f.why}</div></div>`; }).join("")}</div>
+    ${sec("1. קיצור הדרך", p("באפליקציית <b>Shortcuts</b>, שלוש נקודות על קיצור הדרך. הפעולה של הצעדים צריכה להיראות כך:") + `<ol class="steps">${[
+      "<b>Find Health Samples</b> עם Type <b>is Steps</b>",
+      "<b>Add Filter</b> ← <b>Start Date</b> ← <b>is in the last</b> ← <b>7 days</b>",
+      "<b>Add Filter</b> ← <b>Source</b> ← <b>is</b> ← השם של האייפון שלך. בלי זה Health מוסיף גם את הצעדים של Garmin",
+      "<b>Group By</b> ← <b>Hour</b>. אם כתוב Day, רק את זה צריך לשנות",
+      "אם יש אחריה <b>Calculate Statistics</b>, למחוק אותה",
+      "במילון <code>day</code>, ליד <code>steps</code>: המשתנה <b>Health Samples</b>, נגיעה בו ← <b>Value</b>",
+      "ליד <code>date</code>: אותו משתנה, נגיעה בו ← <b>Start Date</b>. אם מופיע <b>Time Format</b>, לבחור <b>Short</b> ולא None"].map(li).join("")}</ol>`)}
+    ${sec("2. שירוץ לבד", p("Health נעול כשהאייפון נעול, ולכן אוטומציה לפי שעה נכשלת. אוטומציה שרצה כשפותחים אפליקציה עובדת, כי הטלפון כבר פתוח.") + `<ol class="steps">${[
+      "<b>Shortcuts</b> ← <b>Automation</b> ← <b>+</b> ← <b>App</b>",
+      "<b>Choose</b> ← <b>Garmin Connect</b> ועוד אפליקציה שנפתחת כל יום. להשאיר מסומן <b>Is Opened</b>",
+      "<b>Run Immediately</b>, ולכבות <b>Notify When Run</b>",
+      `<b>Next</b> ← <b>${esc(scName())}</b>`, "למחוק את האוטומציה הישנה של 23:00"].map(li).join("")}</ol>`)}
+    ${sec("3. לא חובה: עוד מדדים", p("כל מדד הוא פעולת <bdi>Find Health Samples</bdi> משלו, עם אותם מסננים ו-Group By Hour, ושתי שורות במילון <code>day</code>:") + `<ul class="steps"><li><b>Walking + Running Distance</b>: <code>km</code> ו-<code>km_dates</code></li><li><b>Flights Climbed</b>: <code>flights</code> ו-<code>flights_dates</code></li><li><b>Active Energy</b>: <code>active_kcal</code> ו-<code>active_kcal_dates</code></li></ul>` + p("שינה, דופק, HRV וסטרס מגיעים רק מהשעון. לאייפון אין חיישן שמודד אותם, ולכן לילה בלי השעון יישאר ריק.", 12))}
     <div class="sec"><h2>שם קיצור הדרך</h2></div><div class="card" style="margin-top:0"><input class="field" id="scIn" value="${esc(scName())}" aria-label="שם קיצור הדרך"><div class="tiny mut" style="margin-top:8px">בדיוק כמו באפליקציית Shortcuts. הכפתור "למשוך עכשיו" מפעיל אותו לפי השם.</div></div>`);
   $("scIn").addEventListener("change", ev => { pref.set("shortcut", ev.target.value.trim() || "בריאות לדשבורד"); toast("השם נשמר"); });
 }

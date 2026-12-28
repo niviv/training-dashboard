@@ -10,6 +10,8 @@ Values may arrive as numbers or as text like "12034" or "7.2 hr".
 
 Several days at once (Find Health Samples, last 7 days, Group by Day): the same keys, one line per day:
   "day": {"date": "Dec 21, 2026\nDec 22, 2026", "steps": "5321\n8790"}
+"Group by Hour" instead of Day works the same way with one line per hour ("Dec 21, 2026 at 3:00 PM"); the hours are
+kept in data["apple_h"][day][field] = [24 numbers], so wear.py can use the iPhone only while the watch was off.
 Each metric may bring its own dates as "<metric>_dates" when the days differ.
 Several lines with a single date are raw samples of that one day, and are summed.
 
@@ -29,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import build  # noqa: E402
 import envload  # noqa: E402
+import wear  # noqa: E402
 
 # field -> (min, max, decimals)
 RANGES = {
@@ -98,6 +101,9 @@ def local_today():
         return (datetime.now(timezone.utc) + timedelta(hours=2)).date()
 
 
+HE_MONTHS = {m: i + 1 for i, m in enumerate("ינו פבר מרץ אפר מאי יונ יול אוג ספט אוק נוב דצמ".split())}
+
+
 def parse_date(v):
     """YYYY-MM-DD anywhere in the text, D/M/YYYY, D.M.YYYY, 'Dec 18, 2026' or '18 Dec 2026'. None if not found."""
     if not isinstance(v, str):
@@ -116,9 +122,26 @@ def parse_date(v):
         m = re.search(r"(\d{1,2}) ([A-Za-z]{3})[a-z]*\.? (\d{4})", t)
         if m:
             return date(int(m[3]), MONTHS[m[2].lower()], int(m[1]))
+        m = re.search(r"(\d{1,2}) ב?([א-ת]{3})[א-ת]*\S? (\d{4})", t)
+        if m:
+            return date(int(m[3]), HE_MONTHS[m[2]], int(m[1]))
     except (ValueError, KeyError):
         return None
     return None
+
+
+HOUR_RE = re.compile(r"(?<!\d)(\d{1,2}):(\d{2})(?::\d{2})?\s*(?:([AaPp])\.?[Mm])?")
+
+
+def parse_hour(v):
+    """The hour (0-23) of a date text such as 'Dec 21, 2026 at 3:00 PM' or '2026-12-21T15:00'. None without a time."""
+    m = HOUR_RE.search(v) if isinstance(v, str) else None
+    if not m:
+        return None
+    h = int(m[1])
+    if m[3] or "אחה" in v or "לפנה" in v:
+        h = h % 12 + (12 if (m[3] or "").lower() == "p" or "אחה" in v else 0)
+    return h if h < 24 else None
 
 
 def as_dict(v):
@@ -204,6 +227,30 @@ def clean_block(block, allowed, default_day):
 DAY_FIELDS = ["steps", "active_kcal", "rhr", "hrv_sdnn", "weight", "km", "flights"]
 
 
+def parse_hours(payload):
+    """{date: {field: [24 numbers]}} for metrics sent by the hour (or as raw samples). Daily lines all start at 00:00."""
+    out = {}
+    payload = as_dict(payload) or {}
+    block = next((as_dict(v) for k, v in payload.items() if str(k).strip().lower() == "day"), None) or payload
+    norm = {re.sub(r"[\s_\-]", "", str(k).lower()): v for k, v in block.items()}
+    shared = norm.get("date", norm.get("dates"))
+    for k, v in norm.items():
+        field = ALIASES.get(k)
+        if field not in wear.FIELDS:
+            continue
+        dlines, vlines = lines_of(norm.get(k + "dates", norm.get(k + "date", shared))), lines_of(v)
+        if not dlines or not vlines or len(dlines) != len(vlines):
+            continue
+        rows = [(parse_date(d), parse_hour(d), to_number(x)) for d, x in zip(dlines, vlines)]
+        if not any(h for _, h, _ in rows):
+            continue
+        for d, h, x in rows:
+            if d and h is not None and x is not None and x >= 0 and in_window(d):
+                row = out.setdefault(d.isoformat(), {}).setdefault(field, [0] * 24)
+                row[h] = round(row[h] + x, 3)
+    return {d: ok for d, v in out.items() if (ok := {f: r for f, r in v.items() if sum(r) <= RANGES[f][1]})}
+
+
 def parse_payload(payload):
     """Return {date: {field: value}} from one shortcut payload.
 
@@ -262,6 +309,12 @@ def local_now():
     return readiness.local_now().replace(second=0, microsecond=0)
 
 
+def drop_cut_day(days, stored):
+    """"The last 7 days" starts at this hour a week ago, so its first day is cut: never let it replace a stored one."""
+    first = min(days, default=None)
+    return {d: v for d, v in days.items() if not (len(days) >= 3 and d == first and stored.get(d))}
+
+
 def merge_reading(stored, meta, days, now):
     """Merge one reading (the latest reading wins). Returns (apple, meta, worth_saving).
 
@@ -285,13 +338,17 @@ def merge_reading(stored, meta, days, now):
     return apple, meta, worth
 
 
-def store(days, site=build.SITE, password=None, now=None):
+def store(days, site=build.SITE, password=None, now=None, hours=None):
     password = password or envload.get("DASHBOARD_PASSWORD")
     box, data, _ = build.load_store(site, password)
+    days = drop_cut_day(days, data.get("apple", {}))
     apple, meta, worth = merge_reading(data.get("apple", {}), data.get("apple_meta", {}), days, now or local_now())
+    old_h = data.get("apple_h", {})
+    new_h = {d: {**old_h.get(d, {}), **v} for d, v in drop_cut_day(hours or {}, old_h).items()}
+    worth = worth or any(d not in old_h for d in new_h)
     if not worth:
         return False
-    data["apple"], data["apple_meta"] = apple, meta
+    data["apple"], data["apple_meta"], data["apple_h"] = apple, meta, {**old_h, **new_h}
     build._write_json(site / "data.enc.json", box.encrypt(data))
     return True
 
@@ -307,8 +364,10 @@ def main():
     if not days:
         raise SystemExit("Nothing usable in the payload (no field with a plausible value). Check the shortcut.")
     fields = sorted({k for v in days.values() for k in v})
-    changed = store(days)
-    print(f"Apple Health: {len(days)} day(s), fields: {', '.join(fields)}; changed={changed}")
+    hours = parse_hours(payload)
+    changed = store(days, hours=hours)
+    print(f"Apple Health: {len(days)} day(s), fields: {', '.join(fields)}; "
+          f"by the hour: {', '.join(sorted({k for v in hours.values() for k in v})) or 'no'}; changed={changed}")
 
 
 if __name__ == "__main__":

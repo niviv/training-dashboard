@@ -22,6 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import envload  # noqa: E402
 import readiness  # noqa: E402  (local date and time)
+import wear  # noqa: E402
 
 BASE = "https://personal.connectapi.garmin.com"
 TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token"
@@ -261,6 +262,16 @@ def thin(rows, step):
     return [[m, round(sum(x) / len(x))] for m, x in sorted(bins.items())]
 
 
+def day_end(day, today, asof):
+    """Minutes of `day` that the watch data can cover: all of a past day, today only up to the last sync.
+    None = today, and we do not know when the watch synced."""
+    if day < today:
+        return 1440
+    if not asof or asof[:10] != day:
+        return None
+    return int(asof[11:13]) * 60 + int(asof[14:16])
+
+
 def find_list(payload, key, depth=3):
     """The list stored under `key`, however deep it is wrapped."""
     if isinstance(payload, list):
@@ -336,6 +347,7 @@ def windows(start, end, size):
 
 def fetch(days, api_key=None, getter=None, intraday_days=INTRADAY_DAYS):
     """Return {"days": {date: {...}}, "intraday": {date: {"hr": curve, "bb": curve, "sl": night}},
+    "off": {date: [[from, to]]} (watch not worn),
     "errors": {endpoint: msg}, "present": {endpoint: [field names]}}. Intraday covers the last `intraday_days` days."""
     if getter is None:
         api_key = api_key or envload.get("GARMIN_API_KEY")
@@ -349,7 +361,7 @@ def fetch(days, api_key=None, getter=None, intraday_days=INTRADAY_DAYS):
 
     end = readiness.local_today()
     recent = [(end - timedelta(days=i)).isoformat() for i in range(intraday_days)]
-    intraday = {}
+    intraday, off = {}, {}
     start = end - timedelta(days=max(1, days) - 1)
     result, errors, present = {}, {}, {}
     for name, tpl, style, size in ENDPOINTS:
@@ -380,6 +392,10 @@ def fetch(days, api_key=None, getter=None, intraday_days=INTRADAY_DAYS):
                 c = curve(payload.get("heartRateValues"), day, 25, 230, HR_STEP)
                 if len(c) >= 3:
                     intraday.setdefault(day, {})["hr"] = c
+                stop = day_end(day, end.isoformat(), result.get(day, {}).get("asof"))
+                counted = result.get(day, {}).get("steps") or 0      # no heart rate but a day of steps: a gap in the answer, not on the wrist
+                if stop is not None and day in result and (c or counted <= 300):
+                    off[day] = wear.gaps([m for m, _ in c], stop)
     except GarminError as e:
         errors["hr_day"] = str(e)
     except (ValueError, TypeError) as e:
@@ -398,7 +414,7 @@ def fetch(days, api_key=None, getter=None, intraday_days=INTRADAY_DAYS):
         errors["sleep_day"] = f"unexpected response: {type(e).__name__}"
     days_out = {d: finish_day(v) for d, v in result.items()}
     present = {k: sorted(v) for k, v in present.items()}
-    return {"days": {d: v for d, v in days_out.items() if v}, "intraday": intraday, "errors": errors, "present": present}
+    return {"days": {d: v for d, v in days_out.items() if v}, "intraday": intraday, "off": off, "errors": errors, "present": present}
 
 
 if __name__ == "__main__":

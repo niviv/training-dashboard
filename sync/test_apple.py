@@ -82,6 +82,25 @@ class Parse(unittest.TestCase):
         self.assertEqual(got, {d[0].isoformat(): {"steps": 5321, "km": 3.9}, d[1].isoformat(): {"steps": 8790, "km": 6.4},
                                d[2].isoformat(): {"steps": 1023}})
 
+    def test_by_the_hour(self):
+        d = ai.local_today() - timedelta(days=1)
+        text = d.strftime("%b %d, %Y at ")
+        got = ai.parse_hours({"v": 2, "day": {
+            "date": "\n".join(text + h for h in ("9:00 AM", "12:00\u202fPM", "12:00 AM", "11:00 PM")), "steps": "1,200\n300\n10\n5",
+            "km": "0.8\n0.2", "km_dates": "\n".join(f"{d.isoformat()}T{h}:00+02:00" for h in ("09:00", "09:10"))}})[d.isoformat()]
+        self.assertEqual({h: v for h, v in enumerate(got["steps"]) if v}, {0: 10, 9: 1200, 12: 300, 23: 5})
+        self.assertEqual(got["km"][9], 1.0)                                # raw samples of one hour are summed
+        self.assertEqual((ai.parse_date("21 בדצמ׳ 2026 בשעה 15:00"), ai.parse_hour("21 בדצמ׳ 2026 בשעה 15:00")), (date(2026, 12, 21), 15))
+        self.assertEqual((ai.parse_hour("21.12.2026, 3:00 אחה״צ"), ai.parse_hour("21.12.2026, 12:00 לפנה״צ")), (15, 0))
+        daily = "\n".join((d - timedelta(days=i)).strftime("%b %d, %Y at 12:00 AM") for i in (1, 0))
+        self.assertEqual(ai.parse_hours({"day": {"date": daily, "steps": "5000\n6000"}}), {})     # one line per day is not hourly
+        self.assertEqual(ai.parse_payload({"day": {"date": text + "9:00 AM\n" + text + "3:00 PM", "steps": "100\n50"}}), {d.isoformat(): {"steps": 150}})
+
+    def test_cut_first_day_does_not_replace(self):
+        week = {f"2026-12-{i}": {"steps": 10} for i in (13, 14, 15)}
+        self.assertEqual(sorted(ai.drop_cut_day(week, {"2026-12-13": {"steps": 9000}})), ["2026-12-14", "2026-12-15"])
+        self.assertEqual(len(ai.drop_cut_day(week, {})), 3)
+
     def test_reading_time_and_throttle(self):
         at = lambda s: datetime.fromisoformat(s)
         apple, meta, ok = ai.merge_reading({}, {}, {"2026-12-20": {"steps": 317}}, at("2026-12-20T10:32"))

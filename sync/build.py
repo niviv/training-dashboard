@@ -26,12 +26,13 @@ import intervals_sync  # noqa: E402
 import performance  # noqa: E402
 import planner  # noqa: E402
 import readiness  # noqa: E402
+import wear  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 MAX_STREAMS_PER_RUN = 40
 KEEP_CURVES = 7        # days of heart rate, Body Battery and sleep-stage curves kept for the app
-INTRADAY_V = 2
+INTRADAY_V = 3         # raise to fetch the whole week of curves again once
 
 
 # ---------- merge rules ----------
@@ -85,7 +86,7 @@ def load_store(site, password):
     """Return (box, data, streams). Reuses the stored salt so the browser can cache its key."""
     data_env = _read_json(site / "data.enc.json")
     streams_env = _read_json(site / "streams.enc.json")
-    empty_data = {"v": 1, "acts": {}, "ids": {}, "well": {}, "garmin": {}, "apple": {}, "apple_meta": {}, "readiness": {}}
+    empty_data = {"v": 1, "acts": {}, "ids": {}, "well": {}, "garmin": {}, "apple": {}, "apple_h": {}, "apple_meta": {}, "off": {}, "readiness": {}}
     if not data_env:
         return crypto_box.Box(password), empty_data, {}
     salt, iters = crypto_box.salt_of(data_env)
@@ -132,10 +133,14 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
         try:
             # Curves: the last two days every run; the whole week once, when this version first runs
             week = data.get("intraday_v") != INTRADAY_V
-            got_g = fetch_garmin(g_days) if fetch_garmin else garmin_sync.fetch(g_days, intraday_days=KEEP_CURVES if week else garmin_sync.INTRADAY_DAYS)
+            if week:
+                g_days = max(g_days, KEEP_CURVES)
+            got_g = fetch_garmin(g_days) if fetch_garmin else garmin_sync.fetch(g_days, intraday_days=max(garmin_sync.INTRADAY_DAYS, min(g_days, KEEP_CURVES)))
+            data["off"] = wear.refresh(data.get("off", {}), got_g.get("off", {}), data.get("garmin", {}), got_g["days"])
             data["garmin"] = merge_well(data.get("garmin", {}), got_g["days"])
             data["intraday"] = keep_curves(merge_well(data.get("intraday", {}), got_g.get("intraday", {})), readiness.local_now(now).date())
-            data["intraday_v"] = INTRADAY_V
+            if "hr_day" not in got_g.get("errors", {}):
+                data["intraday_v"] = INTRADAY_V
             print("Intraday curves: " + (", ".join(sorted({k for v in data["intraday"].values() for k in v})) or "none"))
             errs = got_g.get("errors", {})
             status["sources"]["garmin"] = {"ok": not errs or len(errs) < len(garmin_sync.ENDPOINTS)}
@@ -203,6 +208,10 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
             failed += 1
     if missing:
         print(f"Streams: fetched {fetched}, failed {failed}, still missing {max(0, len(missing) - fetched)}")
+
+    # Steps, distance, floors and calories: the watch while worn, the iPhone in the holes
+    data["mix"] = wear.mix(data["off"], data["apple_h"])
+    print(f"Watch wear known for {len(data['mix'])} days; iPhone by the hour for {len(data['apple_h'])} days")
 
     # Readiness for the last 60 days (as of 07:00 each day, so it only changes when its inputs do)
     local = readiness.local_now(now)

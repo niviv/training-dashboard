@@ -30,6 +30,8 @@ import readiness  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 MAX_STREAMS_PER_RUN = 40
+KEEP_CURVES = 7        # days of heart rate, Body Battery and sleep-stage curves kept for the app
+INTRADAY_V = 2
 
 
 # ---------- merge rules ----------
@@ -57,6 +59,13 @@ def merge_well(old, new):
     for day, vals in new.items():
         out.setdefault(day, {}).update({k: v for k, v in vals.items() if v is not None})
     return out
+
+
+def keep_curves(intraday, today):
+    """Today and yesterday in full detail; older days of the week with heart rate every 10 minutes; nothing before."""
+    full, first = (today - timedelta(days=1)).isoformat(), (today - timedelta(days=KEEP_CURVES - 1)).isoformat()
+    return {d: v if d >= full or "hr" not in v else {**v, "hr": garmin_sync.thin(v["hr"], 10)}
+            for d, v in intraday.items() if d >= first}
 
 
 # ---------- files ----------
@@ -121,10 +130,12 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
     if fetch_garmin or envload.get("GARMIN_API_KEY", required=False):
         g_days = 3 if days == 10 else min(days, 60)  # the watch is new; keep backfills light on the API
         try:
-            got_g = (fetch_garmin or garmin_sync.fetch)(g_days)
+            # Curves: the last two days every run; the whole week once, when this version first runs
+            week = data.get("intraday_v") != INTRADAY_V
+            got_g = fetch_garmin(g_days) if fetch_garmin else garmin_sync.fetch(g_days, intraday_days=KEEP_CURVES if week else garmin_sync.INTRADAY_DAYS)
             data["garmin"] = merge_well(data.get("garmin", {}), got_g["days"])
-            cutoff = (readiness.local_now(now).date() - timedelta(days=1)).isoformat()
-            data["intraday"] = {d: v for d, v in merge_well(data.get("intraday", {}), got_g.get("intraday", {})).items() if d >= cutoff}
+            data["intraday"] = keep_curves(merge_well(data.get("intraday", {}), got_g.get("intraday", {})), readiness.local_now(now).date())
+            data["intraday_v"] = INTRADAY_V
             print("Intraday curves: " + (", ".join(sorted({k for v in data["intraday"].values() for k in v})) or "none"))
             errs = got_g.get("errors", {})
             status["sources"]["garmin"] = {"ok": not errs or len(errs) < len(garmin_sync.ENDPOINTS)}

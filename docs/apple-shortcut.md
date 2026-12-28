@@ -59,7 +59,9 @@ Shortcuts ← **Automation** ← + ← **App** ← Choose: Garmin Connect (או 
 
 ## שלב 4: לפי דקות, 3 ימים אחורה (זה מה שצריך להשלמת הזמן בלי השעון)
 
-1. ב-**Find Health Samples** של Steps: *Start Date is in the last 3 days*, ובאותה פעולה **Group By: Minute**.
+1. ב-**Find Health Samples** של Steps: *Start Date is in the last 3 days*, ובאותה פעולה **Group By: Minute**, עם **Fill Missing כבוי**
+   (כשהוא דולק נשלחת שורה לכל דקה ביממה, והאייפון חוסם: "trying to share N Health items, which is not allowed").
+   אם ההודעה מופיעה גם כשהוא כבוי: Settings ← Apps ← Shortcuts ← Advanced ← Allow Sharing Large Amounts of Data.
 2. תנאי נוסף: *Source is* האייפון שלך. בלי זה נספרים גם הצעדים ש-Garmin Connect כתב ל-Health.
 3. למחוק את **Calculate Statistics** שאחריה.
 4. במילון `day`: `steps` = המשתנה Health Samples ← **Value**. `date` = אותו משתנה ← **Start Date** (עם שעה: Time Format לא None).

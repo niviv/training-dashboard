@@ -292,7 +292,7 @@ def shape(v, depth=0):
     if isinstance(v, dict) and depth < 3:
         parts = []
         for k, x in v.items():
-            label = str(k)[:24]
+            label = re.sub(r"[^\w .-]", "", str(k))[:24]
             if "date" in label.strip().lower():
                 ls = lines_of(x)
                 ok = parse_date(ls[0] if ls else x)
@@ -373,6 +373,9 @@ def main():
     fields = sorted({k for v in days.values() for k in v})
     hours = parse_hours(payload)
     changed = store(days, hours=hours)
+    # Notices can be read without signing in to GitHub, so a wrong shortcut can be diagnosed. Names and counts only.
+    print("::notice title=Payload shape::" + shape(payload))
+    print(f"::notice title=Stored::{len(days)} day(s), fields: {', '.join(fields)}; with time of day: {', '.join(sorted({k for v in hours.values() for k in v})) or 'no'}")
     print(f"Apple Health: {len(days)} day(s), fields: {', '.join(fields)}; "
           f"with time of day: {', '.join(sorted({k for v in hours.values() for k in v})) or 'no'}; changed={changed}")
 

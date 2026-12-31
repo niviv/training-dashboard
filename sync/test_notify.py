@@ -104,8 +104,9 @@ class Decide(unittest.TestCase):
         self.assertEqual(len(weekly), 1)
         self.assertIn("2 אימונים", weekly[0]["body"])
         self.assertIn("20.0 ק״מ (+10.0)", weekly[0]["body"])
-        d["garmin"] = {f"2026-12-{i}": {"sleep_h": 7.5 if i >= 13 else 7.0, "rhr": 52} for i in range(10, 20)}
+        d["garmin"] = {f"2026-12-{i}": {"sleep_h": 7.5 if i >= 13 else 7.0, "rhr": 52, "kcal": 2400 if i >= 13 else 2300} for i in range(10, 20)}
         body = notify.weekly_message(d, sunday.date())["body"]
+        self.assertIn("קלוריות ביום 2,400 (+100)", body)
         self.assertIn("שינה 7:30 (+0:30)", body)
         self.assertTrue(body.endswith("דופק במנוחה 52"))                  # no change: no brackets
         msgs, _ = notify.decide(d, st, sunday)

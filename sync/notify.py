@@ -167,7 +167,7 @@ def weekly_message(data, today_date):
     else:
         parts.append("שבוע בלי אימונים")
     hm = lambda h: f"{int(round(h * 60)) // 60}:{int(round(h * 60)) % 60:02d}"
-    for name, field, backup, fmt, least in (("שינה", "sleep_h", "sleep", hm, 1 / 6), ("דופק במנוחה", "rhr", "rhr", lambda x: str(round(x)), 1), ("HRV", "hrv", "hrv", lambda x: str(round(x)), 2)):
+    for name, field, backup, fmt, least in (("קלוריות ביום", "kcal", "", lambda x: f"{round(x):,}", 50), ("שינה", "sleep_h", "sleep", hm, 1 / 6), ("דופק במנוחה", "rhr", "rhr", lambda x: str(round(x)), 1), ("HRV", "hrv", "hrv", lambda x: str(round(x)), 2)):
         v = week_mean(data, field, backup, start, end)
         if v is not None:
             parts.append(f"{name} {fmt(v)}" + change(v, week_mean(data, field, backup, prev_start, start), fmt, least))

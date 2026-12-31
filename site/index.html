@@ -95,6 +95,7 @@ nav.tabbar .plus svg { color: inherit !important; width: 26px; height: 26px; str
 .days { direction: ltr; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 0 -2px 12px; }
 .day { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 7px 0 6px; border-radius: 16px; color: var(--ink3); font-size: 13px; }
 .day b { font-family: var(--numf); font-size: 14px; color: var(--ink2); } .day.on { background: var(--card); color: var(--ink); } .day.on b { color: var(--ink); }
+.day .kc { font-size: 12px; font-weight: 650; } .day.on .kc { color: var(--ink); }
 .day .ringbox { position: relative; width: 34px; height: 34px; } .day .ringbox b { position: absolute; inset: 0; display: grid; place-items: center; }
 .track { position: relative; padding: 16px 12px 14px; }
 .track svg.lanes { display: block; width: 100%; direction: ltr; }
@@ -962,6 +963,8 @@ function avgWell(k, nDays, before) { const v = []; for (let i = S.days.length - 
 const stepGoal = d => S.garmin[d]?.step_goal || lastGoal("step_goal") || 8000;
 function lastGoal(k) { const d = Object.keys(S.garmin).sort().reverse().find(x => S.garmin[x][k]); return d ? S.garmin[d][k] : null; }
 function kcalGoal() { const v = S.days.filter(d => d < today()).slice(-28).map(d => S.well[d].kcal_act).filter(x => x > 0); return v.length < 4 ? 400 : Math.max(200, Math.round(median(v) / 50) * 50); }
+/* Everything burned on a usual whole day, resting included: the median of the last 4 weeks. */
+function kcalDay() { const v = S.days.filter(d => d < today()).slice(-28).map(d => S.well[d].kcal).filter(x => x > 800); return v.length ? Math.round(median(v) / 10) * 10 : 2200; }
 const week7 = (d, k) => sum(Array.from({ length: 7 }, (_, i) => S.well[addDays(d, -i)]?.[k] || 0));
 const loadDays = () => S.data.load_since ? Math.round((fromKey(today()) - fromKey(S.data.load_since)) / 864e5) + 1 : 999;
 function weekStart(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - x.getDay()); return x; } // weeks start on Sunday
@@ -1138,11 +1141,12 @@ function lanesSVG(rows, big, small) {               // an athletics track: each 
     <text x="${cx}" y="${cy + 12}" text-anchor="middle" style="font:850 48px var(--numf);letter-spacing:-1.5px;fill:var(--ink)">${esc(big)}</text>
     <text x="${cx}" y="${cy + 33}" text-anchor="middle" direction="rtl" style="font:600 13px -apple-system,Segoe UI,Arial,sans-serif;fill:var(--ink2)">${esc(small)}</text></svg>`;
 }
-function dayStrip(sel) {
+function dayStrip(sel) {                          // each day: calories burned, next to a usual whole day
+  const full = kcalDay();
   return `<div class="days" role="tablist" aria-label="ימים">${Array.from({ length: 7 }, (_, i) => addDays(today(), i - 6)).map(d => {
-    const p = Math.min(1, (S.well[d]?.steps || 0) / stepGoal(d)), c = 2 * Math.PI * 15;
-    return `<button class="day ${d === sel ? "on" : ""}" data-day="${d}" role="tab" aria-selected="${d === sel}" aria-label="${fmtDay(fromKey(d))}">${fromKey(d).toLocaleDateString("he-IL", { weekday: "narrow" })}
-      <span class="ringbox"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="none" style="stroke:var(--line)" stroke-width="3"/>${p ? `<circle cx="17" cy="17" r="15" fill="none" style="stroke:var(--steps)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(p * c).toFixed(1)} 200" transform="rotate(-90 17 17)"/>` : ""}</svg><b>${fromKey(d).getDate()}</b></span></button>`;
+    const k = S.well[d]?.kcal, p = Math.min(1, (k || 0) / full), c = 2 * Math.PI * 15;
+    return `<button class="day ${d === sel ? "on" : ""}" data-day="${d}" role="tab" aria-selected="${d === sel}" aria-label="${fmtDay(fromKey(d))}${k ? `, ${nf(k)} קלוריות` : ""}">${fromKey(d).toLocaleDateString("he-IL", { weekday: "narrow" })}
+      <span class="ringbox"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="none" style="stroke:var(--line)" stroke-width="3"/>${p ? `<circle cx="17" cy="17" r="15" fill="none" style="stroke:var(--kcal)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(p * c).toFixed(1)} 200" transform="rotate(-90 17 17)"/>` : ""}</svg><b>${fromKey(d).getDate()}</b></span><span class="kc num">${k ? nf(k) : "–"}</span></button>`;
   }).join("")}</div>`;
 }
 function header(title, sub) {
@@ -1177,8 +1181,8 @@ function viewHome() {
   let h = header(isT ? "היום" : fromKey(d).toLocaleDateString("he-IL", { weekday: "long" }), sub) + dayStrip(d) + (isT && isPhone && gReady() && watchAge() > 45 ? `<button class="btn quiet" data-gsync style="margin-top:12px">${ic("watch")} לסנכרן את השעון עכשיו</button>` : "") + morningHTML(d);
 
   const rest = S.data.rest && isT, early = isT && new Date().getHours() < 12, total = w.kcal != null;
-  /* The big number is everything burned today; the lanes are how far each kind of movement got. */
-  const hero = `<div class="card track"><button class="heroB" data-go="m/${total ? "kcal" : "steps"}/7">${lanesSVG([[(w.kcal_act || 0) / kg, "var(--kcal)"], [(steps?.v || 0) / goal, "var(--steps)"], [im / ig, "var(--im)"]], total ? nf(w.kcal) : steps ? nf(steps.v) : "–", total ? (isT ? "קלוריות היום" : "קלוריות") : "צעדים")}</button>
+  /* The big number is everything burned today; its lane is measured against a usual whole day. */
+  const hero = `<div class="card track"><button class="heroB" data-go="m/${total ? "kcal" : "steps"}/7">${lanesSVG([[total ? w.kcal / kcalDay() : (w.kcal_act || 0) / kg, "var(--kcal)"], [(steps?.v || 0) / goal, "var(--steps)"], [im / ig, "var(--im)"]], total ? nf(w.kcal) : steps ? nf(steps.v) : "–", total ? `${isT ? "קלוריות היום" : "קלוריות"}, רגיל ${nf(kcalDay())}` : "צעדים")}</button>
     <div class="legend3">
       <button data-go="m/kcal/7"><span class="k"><i style="background:var(--kcal)"></i>מתוכן בפעילות</span><b class="num">${w.kcal_act != null ? nf(w.kcal_act) : "–"}</b><span class="g">${rest ? "" : `ביום רגיל ${n(nf(kg))}`}</span></button>
       <button data-go="m/steps/7"><span class="k"><i style="background:var(--steps)"></i>צעדים</span><b class="num">${steps ? nf(steps.v) : "–"}</b><span class="g">${rest ? "" : `מתוך ${n(nf(goal))}`}</span></button>
@@ -1244,7 +1248,7 @@ function appleStatus() {
 /* ================= one metric over time ================= */
 const METRICS = {
   steps: { t: "צעדים", k: "steps", c: "var(--steps)", f: nf, bar: 1, goal: () => stepGoal(today()) }, km: { t: "מרחק", k: "km", c: "var(--steps)", f: v => v.toFixed(1) + " ק״מ", yf: v => v, bar: 1 }, floors: { t: "קומות", k: "floors", c: "var(--steps)", f: nf, bar: 1 },
-  kcal: { t: "קלוריות", k: "kcal_all", c: "var(--kcal)", f: nf, bar: 1, note: "כל מה ששרפת. החלק הצהוב: מפעילות", sub: w => w.kcal_act != null ? `פעילות ${nf(w.kcal_act)}` : "",
+  kcal: { t: "קלוריות", k: "kcal_all", c: "var(--kcal)", f: nf, bar: 1, note: "כל מה ששרפת. צהוב: מפעילות. הקו: יום רגיל שלך", goal: () => kcalDay(), sub: w => w.kcal_act != null ? `פעילות ${nf(w.kcal_act)}` : "",
     parts: w => w.kcal == null ? [[w.kcal_act, "var(--kcal)"]] : [[w.kcal_act || 0, "var(--kcal)"], [w.kcal - (w.kcal_act || 0), "var(--z1)"]] }, im: { t: "דקות עצימות", k: "im", c: "var(--im)", f: nf, bar: 1, note: "דקה עצימה נספרת פעמיים, כמו ב-Garmin." },
   bb: { t: "Body Battery, שיא יומי", k: "bb_max", c: "var(--bb)", f: v => String(Math.round(v)), day: { k: "bb", t: "Body Battery", o: { zero: true, hole: 600, between: true } } },
   ready: { t: "מוכנות", k: "ready", c: "var(--good)", cf: v => BANDS[bandOf(v)][1], f: v => String(Math.round(v)), bar: 1, sub: (w, v) => BANDS[bandOf(v)][0] }, sleep: { t: "שינה", k: "sleep", c: "var(--sleep)", f: v => hhmm(v * 60), yf: v => v, bar: 1, goal: () => (lastGoal("sleep_need_min") || 450) / 60,
@@ -1293,7 +1297,7 @@ function pageMetric(key, range) {
   const list = RANGES.filter(([r]) => r > 1 || m.day); range = list.some(([r]) => r === range) ? range : m.day ? 1 : 30;
   if (range === 1) return pageDay(key);
   openRange(m.t, range, list, () => {
-    const last = S.days.filter(d => S.well[d][m.k] != null && d > addDays(today(), -range)), v = last.map(d => S.well[d][m.k]), d = S.day || today(), act = last.map(x => S.well[x].kcal_act).filter(x => x != null);
+    const last = S.days.filter(d => S.well[d][m.k] != null && d > addDays(today(), -range) && (key !== "kcal" || d < today())), v = last.map(d => S.well[d][m.k]), d = S.day || today(), act = last.map(x => S.well[x].kcal_act).filter(x => x != null);
     const top = key === "kcal" && S.garmin[d]?.kcal != null ? `<div class="card">${kcalHTML(d)}</div>` : "";
     const best = v.length ? (m.low ? Math.min : Math.max)(...v) : null;
     return top + metricChart("mx", key, range, top ? "לאורך זמן" : undefined, undefined, "")
@@ -1469,7 +1473,7 @@ async function moveRun(key, id) {
 /* ================= the week ================= */
 function pageWeek(start) {
   const thisW = dayKey(weekStart(new Date())), s = /^\d{4}-\d\d-\d\d$/.test(start || "") ? start : addDays(thisW, -7), p = addDays(s, -7), first = S.days[0];
-  const ds = k => Array.from({ length: 7 }, (_, i) => addDays(k, i)), avg = (k, f) => { const v = ds(k).filter(d => d < today() || f !== "steps").map(d => S.well[d]?.[f]).filter(x => x != null); return v.length >= 3 ? sum(v) / v.length : null; };
+  const ds = k => Array.from({ length: 7 }, (_, i) => addDays(k, i)), avg = (k, f) => { const v = ds(k).filter(d => d < today() || !["steps", "kcal"].includes(f)).map(d => S.well[d]?.[f]).filter(x => x != null); return v.length >= 3 ? sum(v) / v.length : null; };
   const W1 = k => { const a = fromKey(k), b = fromKey(addDays(k, 7)), l = S.acts.filter(x => x.date >= new Date(k + "T00:00") && x.date < new Date(addDays(k, 7) + "T00:00")); return { n: l.length, km: sum(l.filter(x => x.sport === "R").map(x => x.km || 0)), min: sum(l.map(x => x.min || 0)), load: sum(l.map(x => x.load || 0)) }; };
   const a = W1(s), b = W1(p), part = s === thisW;
   /* good: 1 = more is better, -1 = less is better, 0 = neither */
@@ -1482,7 +1486,7 @@ function pageWeek(start) {
   page("השבוע שלך", `${pager(part ? "השבוע" : s === addDays(thisW, -7) ? "שבוע שעבר" : "שבוע", `${fmtDM(fromKey(s))}–${fmtDM(fromKey(addDays(s, 6)))}`, first && s > first, s < thisW, "out")}
     <div class="card" style="margin-top:0"><p class="lead">${say.filter(Boolean).join(" ")}</p></div>
     <div class="sec"><h2>התאוששות</h2><span>${part ? "" : "מול השבוע הקודם"}</span></div><div class="list">${row("שינה בלילה", ...sleep, hrs, 1 / 6, 1, "m/sleep/7")}${row("HRV", ...hrv, int, 2, 1, "m/hrv/30")}${row("דופק במנוחה", ...rhr, int, 1, -1, "m/rhr/30")}${row("מוכנות", avg(s, "ready"), avg(p, "ready"), int, 3, 1, "m/ready/30")}</div>
-    <div class="sec"><h2>תנועה</h2></div><div class="list">${row("ק״מ ריצה", a.km, b.km, v => v.toFixed(1), .5, 0, "log")}${row("זמן אימונים", a.min, b.min, v => hhmm(v), 10, 0, "log")}${row("עומס", a.load, b.load, int, 10, 0, "trends")}${row("צעדים ביום", avg(s, "steps"), avg(p, "steps"), nf, 300, 0, "m/steps/7")}</div>
+    <div class="sec"><h2>תנועה</h2></div><div class="list">${row("קלוריות ביום", avg(s, "kcal"), avg(p, "kcal"), nf, 50, 0, "m/kcal/7")}${row("ק״מ ריצה", a.km, b.km, v => v.toFixed(1), .5, 0, "log")}${row("זמן אימונים", a.min, b.min, v => hhmm(v), 10, 0, "log")}${row("עומס", a.load, b.load, int, 10, 0, "trends")}${row("צעדים ביום", avg(s, "steps"), avg(p, "steps"), nf, 300, 0, "m/steps/7")}</div>
     <div class="card"><div class="ch-h"><div><h3>שינה לפי לילות</h3></div></div><div class="chart" id="wkS"></div></div>`);
   barChart($("wkS"), ds(s).map(d => ({ x: fromKey(d), y: S.well[d]?.sleep ?? null })), { name: "שינה", color: "var(--sleep)", goal: METRICS.sleep.goal(), fmt: hrs, yfmt: v => v, xlab: x => x.toLocaleDateString("he-IL", { weekday: "narrow" }) });
   $("page").querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => { location.hash = "#/week/" + addDays(s, 7 * b.dataset.step); }));
@@ -1712,7 +1716,7 @@ function viewTrends() {
   const seg = [["rec", "גוף"], ["fit", "כושר"], ["perf", "ביצועים"]], P = S.data.perf || {}, from = addDays(today(), -S.range), T = P.predict?.times;
   let h = header("מגמות", "גרירה: ערך. נגיעה: טווחי זמן") + `<div class="seg" role="tablist">${seg.map(([k, t]) => `<button data-seg="${k}" role="tab" aria-selected="${S.seg === k}" class="${S.seg === k ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="chips">${[[30, "30 יום"], [90, "3 חודשים"], [365, "שנה"]].map(([r, t]) => `<button class="chip ${S.range === r ? "on" : ""}" data-range="${r}">${t}</button>`).join("")}</div>`;
-  if (S.seg === "rec") return h + metricChart("t1", "sleep", S.range) + metricChart("t2", "hrv", S.range, "HRV לילי", "הרצועה: הטווח הרגיל שלך, לפי 30 הימים האחרונים") + metricChart("t3", "rhr", S.range, "דופק במנוחה", "הרצועה: הטווח הרגיל שלך, לפי 30 הימים האחרונים") + metricChart("t4", "bb", S.range) + metricChart("t5", "stress", S.range, "סטרס ממוצע", "הרצועה: הטווח הרגיל שלך, לפי 30 הימים האחרונים") + metricChart("t6", "steps", S.range) + metricChart("t7", "kcal", S.range);
+  if (S.seg === "rec") return h + metricChart("t7", "kcal", S.range) + metricChart("t1", "sleep", S.range) + metricChart("t2", "hrv", S.range, "HRV לילי", "הרצועה: הטווח הרגיל שלך, לפי 30 הימים האחרונים") + metricChart("t3", "rhr", S.range, "דופק במנוחה", "הרצועה: הטווח הרגיל שלך, לפי 30 הימים האחרונים") + metricChart("t4", "bb", S.range) + metricChart("t5", "stress", S.range, "סטרס ממוצע", "הרצועה: הטווח הרגיל שלך, לפי 30 הימים האחרונים") + metricChart("t6", "steps", S.range);
   if (S.seg === "fit") {
     const R = S.data.readiness || {}, rd = Object.keys(R).filter(d => d >= from).sort();
     return h + CHARTS.fit[1]("f1", S.range, `m/fit/${S.range}`) + CHARTS.load[1]("f2", S.range, `m/load/${S.range}`)

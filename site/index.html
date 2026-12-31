@@ -21,14 +21,14 @@
 @font-face { font-family: Heb; src: local("Segoe UI"); font-weight: 100 549; unicode-range: U+0590-05FF; }
 @font-face { font-family: Heb; src: local("Segoe UI Semibold"); font-weight: 550 690; unicode-range: U+0590-05FF; }
 @font-face { font-family: Heb; src: local("Segoe UI Bold"); font-weight: 700 950; unicode-range: U+0590-05FF; }
-/* Colours: one hue per metric everywhere in the app. The accent is the red-orange of a running track. */
+/* Colours: one hue per metric everywhere in the app; good/mid/warn/bad only ever mean "how it is", next to a word. The accent is the red-orange of a running track. */
 :root {
   --bg: #0b0d10; --card: #14181d; --raise: #1d222a; --line: #272d36; --ink: #f4f6f8; --ink2: #a3adba; --ink3: #7f8a99; --grid: #232932;
   --track: #ff6a3d; --on-track: #1a0a04;
   --steps: #ff6a3d; --kcal: #ffc53d; --im: #1fc8a9; --bb: #3d9bff; --hr: #ff4d6d; --stress: #d070e0; --hrv: #35c2e0;
-  --sl-deep: #5a50dc; --sl-light: #8a83fa; --sl-rem: #cfc4ff; --sl-awake: #ffc53d; --sleep: #8b85ff;
+  --sl-deep: #6c61ee; --sl-light: #8a83fa; --sl-rem: #cfc4ff; --sl-awake: #8d98a7; --sleep: #8b85ff;
   --z1: #3f4855; --z2: #6c7a8c; --z3: #ffb37a; --z4: #ff8a4d; --z5: #ff5a36;
-  --good: #3ddc84; --warn: #ffb340; --bad: #ff6464;
+  --good: #3ddc84; --mid: #c3ccd7; --warn: #ff9a4a; --bad: #ff6464; --load: #a9bdd6;
   --r: 26px; --r2: 18px; --safe-b: env(safe-area-inset-bottom); --safe-t: env(safe-area-inset-top);
   --numf: ui-rounded, "SF Pro Rounded", Heb, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
 }
@@ -36,9 +36,9 @@
   --bg: #f1f3f6; --card: #ffffff; --raise: #eef1f5; --line: #e0e5eb; --ink: #14181d; --ink2: #55606f; --ink3: #6b7685; --grid: #e8ecf1;
   --track: #d63d12; --on-track: #ffffff;
   --steps: #cf3a10; --kcal: #d99800; --im: #0a8f79; --bb: #1f74e0; --hr: #db2b50; --stress: #a845bc; --hrv: #0e8aa8;
-  --sl-deep: #3f35b8; --sl-light: #6f66e6; --sl-rem: #a79cf5; --sl-awake: #d99800; --sleep: #6259e8;
+  --sl-deep: #3f35b8; --sl-light: #6f66e6; --sl-rem: #a79cf5; --sl-awake: #7a8696; --sleep: #6259e8;
   --z1: #c9d1db; --z2: #93a0b0; --z3: #f0a062; --z4: #ea6c2c; --z5: #cf3a10;
-  --good: #1a8f4c; --warn: #b06a00; --bad: #cc3b3b;
+  --good: #1a8f4c; --mid: #66717f; --warn: #b3590a; --bad: #cc3b3b; --load: #5f7896;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: pan-x pan-y; } /* scrolling only: no pinch or double-tap zoom */
 html { -webkit-text-size-adjust: 100%; }
@@ -51,9 +51,9 @@ a { color: inherit; }
 h1, h2, h3, p { margin: 0; }
 .num { font-family: var(--numf); font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
 .hidden { display: none !important; }
-.mhead .v.num, .half .v.num, .fact b.num, .ch-v b.num, .step .mid b.num { direction: rtl; } /* "5.2 km" with Hebrew units: number first, on the right */
+.mhead .v.num, .fact b.num, .ch-v b.num, .step .mid b.num { direction: rtl; } /* "5.2 km" with Hebrew units: number first, on the right */
 svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.mut { color: var(--ink2); } .small { font-size: 13px; } .tiny { font-size: 12px; }
+.mut { color: var(--ink2); } .small { font-size: 13px; } .tiny { font-size: 13px; }
 
 /* ---------- entry ---------- */
 #boot { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); }
@@ -86,14 +86,14 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
 .card { background: var(--card); border-radius: var(--r); padding: 16px; margin-top: 12px; width: 100%; display: block; }
 button.card:active, button.half:active { background: var(--raise); }
 nav.tabbar { position: fixed; inset: auto 0 0 0; z-index: 10; background: var(--card); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px max(6px, calc(50% - 280px)) calc(var(--safe-b) + 6px); }
-nav.tabbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--ink3); font-size: 11px; font-weight: 600; min-height: 46px; justify-content: center; }
+nav.tabbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--ink3); font-size: 12px; font-weight: 600; min-height: 46px; justify-content: center; }
 nav.tabbar button.on { color: var(--ink); } nav.tabbar button.on svg { color: var(--track); }
 nav.tabbar .plus { color: var(--ink); } nav.tabbar .plus i { width: 50px; height: 50px; margin-top: -26px; border-radius: 50%; background: var(--track); color: var(--on-track); display: grid; place-items: center; border: 4px solid var(--bg); box-sizing: content-box; }
 nav.tabbar .plus svg { color: inherit !important; width: 26px; height: 26px; stroke-width: 2.4; }
 
 /* ---------- today ---------- */
 .days { direction: ltr; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 0 -2px 12px; }
-.day { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 7px 0 6px; border-radius: 16px; color: var(--ink3); font-size: 12px; }
+.day { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 7px 0 6px; border-radius: 16px; color: var(--ink3); font-size: 13px; }
 .day b { font-family: var(--numf); font-size: 14px; color: var(--ink2); } .day.on { background: var(--card); color: var(--ink); } .day.on b { color: var(--ink); }
 .day .ringbox { position: relative; width: 34px; height: 34px; } .day .ringbox b { position: absolute; inset: 0; display: grid; place-items: center; }
 .track { position: relative; padding: 16px 12px 14px; }
@@ -103,34 +103,28 @@ nav.tabbar .plus svg { color: inherit !important; width: 26px; height: 26px; str
 .lane { fill: none; stroke-width: 15; } .lane.v { stroke-linecap: round; stroke-dasharray: 0 1000; transition: stroke-dasharray .9s cubic-bezier(.2,.8,.2,1); }
 .legend3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
 .legend3 button { text-align: center; padding: 8px 2px; border-radius: 14px; } .legend3 button:active { background: var(--raise); }
-.legend3 .k { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; color: var(--ink2); } .legend3 .k i { width: 9px; height: 9px; border-radius: 50%; }
-.legend3 b { display: block; font-size: 21px; font-weight: 800; margin-top: 2px; } .legend3 .g { font-size: 11px; color: var(--ink3); }
+.legend3 .k { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 13px; color: var(--ink2); } .legend3 .k i { width: 9px; height: 9px; border-radius: 50%; }
+.legend3 b { display: block; font-size: 21px; font-weight: 800; margin-top: 2px; } .legend3 .g { font-size: 13px; color: var(--ink3); }
+.heroB { display: block; width: 100%; } .rstrip .s.pl { color: var(--ink); font-weight: 650; margin-top: 5px; } .row { width: 100%; } .row .nm { flex: 1; text-align: start; font-weight: 650; } .row > span:first-child { color: var(--ink3); display: flex; } .row b { font-size: 17px; font-weight: 800; } .row b small { font-size: 13px; font-weight: 600; color: var(--ink2); } .row > svg { width: 17px; height: 17px; color: var(--ink3); }
 .rstrip { display: flex; align-items: center; gap: 14px; }
 .rstrip .sc { font-size: 40px; font-weight: 850; line-height: 1; letter-spacing: -1px; min-width: 58px; text-align: center; }
 .rstrip .t { font-weight: 750; font-size: 16px; } .rstrip .s { font-size: 13px; color: var(--ink2); margin-top: 2px; } .rstrip .go { margin-inline-start: auto; color: var(--ink3); }
 .mhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .mhead .k { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; } .mhead .k svg { width: 19px; height: 19px; }
 .mhead .v { font-size: 34px; font-weight: 850; line-height: 1.1; letter-spacing: -.8px; margin-top: 4px; } .mhead .v small { font-size: 14px; font-weight: 600; color: var(--ink2); letter-spacing: 0; margin-inline-start: 4px; }
-.mhead .side { text-align: left; font-size: 12px; color: var(--ink2); line-height: 1.6; } .mhead .side b { color: var(--ink); font-size: 14px; }
-.halves { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
-.halves > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-.half { background: var(--card); border-radius: var(--r); padding: 15px; min-width: 0; display: flex; flex-direction: column; }
-.half .k { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; } .half .k svg { width: 19px; height: 19px; }
-.half .v { font-size: 30px; font-weight: 850; letter-spacing: -.8px; line-height: 1.1; margin-top: 8px; } .half .v small { font-size: 13px; font-weight: 600; color: var(--ink2); letter-spacing: 0; margin-inline-start: 3px; }
-.half .d { font-size: 12px; color: var(--ink2); margin-top: 3px; } .half .foot { margin-top: auto; padding-top: 10px; }
+.mhead .side { text-align: left; font-size: 13px; color: var(--ink2); line-height: 1.6; } .mhead .side b { color: var(--ink); font-size: 14px; }
 .stack { display: flex; gap: 2px; height: 14px; direction: ltr; margin-top: 12px; } .stack i { display: block; border-radius: 3px; min-width: 2px; } .stack.thin { height: 10px; }
 .stack i:first-child { border-radius: 7px 3px 3px 7px; } .stack i:last-child { border-radius: 3px 7px 7px 3px; } .stack i:only-child { border-radius: 7px; }
-.keys { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 9px; font-size: 12px; color: var(--ink2); } .keys i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-inline-end: 5px; } .keys b { color: var(--ink); font-weight: 700; }
-.src { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--ink3); } .src svg { width: 13px; height: 13px; }
+.keys { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 9px; font-size: 13px; color: var(--ink2); } .keys i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-inline-end: 5px; } .keys b { color: var(--ink); font-weight: 700; }
 .src.ok { color: var(--good); } .src.off { color: var(--warn); }
 
 /* source cross-check */
 .x { padding: 13px 0; border-bottom: 1px solid var(--line); } .x:last-of-type { border-bottom: 0; }
-.x .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; } .x .why { font-size: 12.5px; color: var(--ink2); margin-top: 7px; line-height: 1.5; }
+.x .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; } .x .why { font-size: 13px; color: var(--ink2); margin-top: 7px; line-height: 1.5; }
 .pair { display: grid; grid-template-columns: 68px 1fr auto; gap: 6px 10px; align-items: center; margin-top: 9px; font-size: 13px; color: var(--ink2); }
 .pair .bar { height: 10px; border-radius: 5px; background: var(--raise); direction: ltr; overflow: hidden; } .pair .bar i { display: block; height: 100%; border-radius: 5px; } .pair b { color: var(--ink); min-width: 46px; text-align: left; }
-.tag { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; background: var(--raise); white-space: nowrap; } .tag i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--ink3)); }
-.wear { position: relative; direction: ltr; height: 16px; border-radius: 8px; background: var(--raise); overflow: hidden; margin-top: 10px; } .wear i { position: absolute; top: 0; bottom: 0; } .wearx { direction: ltr; display: flex; justify-content: space-between; font-size: 11px; color: var(--ink3); margin-top: 4px; } .x .top small { font-size: 12px; color: var(--ink2); font-weight: 600; }
+.tag { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px; font-size: 13px; font-weight: 700; background: var(--raise); white-space: nowrap; } .tag i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--ink3)); }
+.wear { position: relative; direction: ltr; height: 16px; border-radius: 8px; background: var(--raise); overflow: hidden; margin-top: 10px; } .wear i { position: absolute; top: 0; bottom: 0; } .wearx { direction: ltr; display: flex; justify-content: space-between; font-size: 12px; color: var(--ink3); margin-top: 4px; } .x .top small { font-size: 13px; color: var(--ink2); font-weight: 600; }
 .notice { display: flex; gap: 11px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: var(--r2); padding: 13px 14px; margin-top: 12px; font-size: 14px; line-height: 1.5; } .notice svg { color: var(--warn); margin-top: 1px; } .notice.fine svg { color: var(--good); } .notice b { display: block; } .notice .mut { font-size: 13px; }
 .notice button { color: var(--track); font-weight: 750; margin-top: 6px; display: inline-block; padding: 4px 0; }
 
@@ -155,34 +149,34 @@ nav.tabbar .plus svg { color: inherit !important; width: 26px; height: 26px; str
 .item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; width: 100%; border-bottom: 1px solid var(--line); } .item:last-child { border-bottom: 0; } .item:active { background: var(--raise); }
 .item .sp { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; background: var(--raise); color: var(--steps); }
 .item .mid { flex: 1; min-width: 0; } .item .mid .t { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .item .mid .s { color: var(--ink2); font-size: 13px; }
-.item .end { text-align: left; font-size: 12.5px; color: var(--ink2); white-space: nowrap; } .item .end b { display: block; color: var(--ink); font-size: 17px; font-weight: 800; }
+.item .end { text-align: left; font-size: 13px; color: var(--ink2); white-space: nowrap; } .item .end b { display: block; color: var(--ink); font-size: 17px; font-weight: 800; }
 .set { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 16px; border-bottom: 1px solid var(--line); } .set:last-child { border-bottom: 0; } .set > span:last-child { color: var(--ink2); font-size: 14px; text-align: left; }
-.set.col { display: block; } .set .d { font-size: 12.5px; color: var(--ink2); margin-top: 3px; line-height: 1.5; }
+.set.col { display: block; } .set .d { font-size: 13px; color: var(--ink2); margin-top: 3px; line-height: 1.5; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .empty { color: var(--ink2); font-size: 14px; padding: 22px 6px; text-align: center; }
 
 /* ---------- charts ---------- */
-.ch-h { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; } .ch-h h3 { font-size: 15px; font-weight: 750; } .ch-h .note { font-size: 12.5px; color: var(--ink2); margin-top: 2px; line-height: 1.45; }
-.ch-v { text-align: left; flex: none; } .ch-v b { display: block; font-size: 26px; font-weight: 850; line-height: 1.05; letter-spacing: -.5px; } .ch-v span { font-size: 12px; color: var(--ink2); }
+.ch-h { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; } .ch-h h3 { font-size: 15px; font-weight: 750; } .ch-h .note { font-size: 13px; color: var(--ink2); margin-top: 2px; line-height: 1.45; }
+.ch-v { text-align: left; flex: none; } .ch-v b { display: block; font-size: 26px; font-weight: 850; line-height: 1.05; letter-spacing: -.5px; } .ch-v span { font-size: 13px; color: var(--ink2); }
 .chart { position: relative; margin-top: 10px; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .chart * { touch-action: pan-y; } .chart[data-go], .ch-h[data-go] { cursor: pointer; }
 .tip { position: absolute; top: -8px; left: 0; z-index: 5; transform: translateY(-100%); display: flex; flex-direction: column; align-items: center; padding: 6px 11px 7px; border-radius: 13px; background: var(--ink); color: var(--bg); white-space: nowrap; pointer-events: none; box-shadow: 0 6px 22px rgb(0 0 0 / .35); }
-.tip b { font-size: 19px; font-weight: 850; line-height: 1.15; letter-spacing: -.3px; } .tip span { font-size: 12px; font-weight: 600; opacity: .75; direction: rtl; unicode-bidi: isolate; } .chart svg { display: block; width: 100%; overflow: visible; direction: ltr; }
-.chart text { font: 11px var(--numf); fill: var(--ink3); }
+.tip b { font-size: 19px; font-weight: 850; line-height: 1.15; letter-spacing: -.3px; } .tip span { font-size: 13px; font-weight: 600; opacity: .75; direction: rtl; unicode-bidi: isolate; } .chart svg { display: block; width: 100%; overflow: visible; direction: ltr; }
+.chart text { font: 12px var(--numf); fill: var(--ink3); }
 .draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .8s ease-out forwards; } @keyframes draw { to { stroke-dashoffset: 0; } }
 .growb { transform-box: fill-box; transform-origin: bottom; animation: growb .5s cubic-bezier(.2,.8,.2,1) both; } @keyframes growb { from { transform: scaleY(0); } }
-details.tbl { margin-top: 4px; font-size: 12px; color: var(--ink3); } details.tbl summary { cursor: pointer; padding: 4px 0; } details.tbl table { width: 100%; border-collapse: collapse; } details.tbl td, details.tbl th { padding: 6px 2px; border-bottom: 1px solid var(--line); text-align: right; font-weight: 500; }
+details.tbl { margin-top: 4px; font-size: 13px; color: var(--ink3); } details.tbl summary { cursor: pointer; padding: 4px 0; } details.tbl table { width: 100%; border-collapse: collapse; } details.tbl td, details.tbl th { padding: 6px 2px; border-bottom: 1px solid var(--line); text-align: right; font-weight: 500; }
 
 /* ranges, moving through time, sleep */
-.pager { direction: ltr; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; } .pager > div { text-align: center; direction: rtl; font-weight: 750; font-size: 15px; } .pager > div span { display: block; font-size: 12.5px; font-weight: 500; color: var(--ink2); }
+.pager { direction: ltr; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; } .pager > div { text-align: center; direction: rtl; font-weight: 750; font-size: 15px; } .pager > div span { display: block; font-size: 13px; font-weight: 500; color: var(--ink2); }
 .pager .round { background: var(--raise); border: 0; color: var(--ink); } .pager .round:disabled { opacity: .3; } .pager.out .round { background: var(--card); } .pager.out { margin: 0 0 12px; }
 .chips.win { margin: 12px 0 0; padding: 0; gap: 6px; } .chips.win .chip { flex: 1; text-align: center; padding: 9px 4px; background: var(--raise); white-space: nowrap; font-size: 13px; } .chips.win .chip.on { background: var(--ink); }
 .stg { padding: 13px 0; border-bottom: 1px solid var(--line); } .stg:last-child { border-bottom: 0; padding-bottom: 2px; } .stg:first-child { padding-top: 2px; }
 .stg .r { display: flex; align-items: baseline; gap: 8px; } .stg .r i { width: 10px; height: 10px; border-radius: 3px; align-self: center; } .stg .nm { font-weight: 700; } .stg .r b { font-size: 19px; font-weight: 800; margin-inline-start: auto; } .stg .r .pc { color: var(--ink2); font-size: 13px; min-width: 36px; text-align: left; }
 .stg .bar { position: relative; direction: ltr; height: 12px; border-radius: 6px; background: var(--raise); margin-top: 9px; } .stg .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 6px; } .stg .bar u { position: absolute; top: -4px; bottom: -4px; border: 1.5px dashed var(--ink2); border-radius: 6px; }
-.stg .rg { font-size: 12.5px; color: var(--ink2); margin-top: 8px; }
+.stg .rg { font-size: 13px; color: var(--ink2); margin-top: 8px; }
 
 .ex summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; } .ex summary::-webkit-details-marker { display: none; } .ex summary svg { width: 16px; height: 16px; color: var(--ink3); transition: transform .2s; flex: none; } .ex[open] summary svg { transform: rotate(180deg); }
-.list .ex { border-bottom: 1px solid var(--line); } .list .ex:last-child { border-bottom: 0; } .list .ex summary { padding: 14px 16px; } .list .ex .nm { flex: 1; font-weight: 650; min-width: 0; } .list .ex summary b { font-size: 19px; font-weight: 800; } .list .ex summary b small { font-size: 12px; color: var(--ink2); margin-inline-start: 3px; } .list .ex .exb { padding: 0 16px 14px; }
+.list .ex { border-bottom: 1px solid var(--line); } .list .ex:last-child { border-bottom: 0; } .list .ex summary { padding: 14px 16px; } .list .ex .nm { flex: 1; font-weight: 650; min-width: 0; } .list .ex summary b { font-size: 19px; font-weight: 800; } .list .ex summary b small { font-size: 13px; color: var(--ink2); margin-inline-start: 3px; } .list .ex .exb { padding: 0 16px 14px; }
 .ex.in summary { font-size: 13px; font-weight: 700; color: var(--sleep); padding: 9px 0 2px; gap: 4px; } .exb p { font-size: 14px; line-height: 1.6; color: var(--ink2); margin-top: 8px; } .exb p:first-child { color: var(--ink); } .exb b { display: block; color: var(--ink); font-size: 13px; }
 
 /* shoes */
@@ -198,7 +192,7 @@ details.tbl { margin-top: 4px; font-size: 12px; color: var(--ink3); } details.tb
 /* ---------- full pages over the tabs ---------- */
 #page { position: fixed; inset: 0; background: var(--bg); overflow-y: auto; z-index: 20; padding: calc(var(--safe-t) + 8px) 16px calc(var(--safe-b) + 28px); animation: rise .22s ease; -webkit-overflow-scrolling: touch; } #page > div { max-width: 560px; margin: 0 auto; }
 .bar-t { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; } .bar-t h1 { font-size: 22px; font-weight: 850; letter-spacing: -.4px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 8px; } .fact { font-size: 12px; color: var(--ink2); min-width: 0; } .fact b { display: block; color: var(--ink); font-size: 21px; font-weight: 800; letter-spacing: -.4px; white-space: nowrap; } .fact b small { font-size: 12px; color: var(--ink2); font-weight: 600; margin-inline-start: 3px; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 8px; } .fact { font-size: 13px; color: var(--ink2); min-width: 0; } .fact b { display: block; color: var(--ink); font-size: 21px; font-weight: 800; letter-spacing: -.4px; white-space: nowrap; } .fact b small { font-size: 13px; color: var(--ink2); font-weight: 600; margin-inline-start: 3px; }
 .wtext { width: 100%; min-height: 136px; resize: vertical; border-radius: 20px; border: 1px solid var(--line); background: var(--card); padding: 15px 16px; font-size: 17px; line-height: 1.5; outline: none; } .wtext:focus { border-color: var(--track); }
 .step { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); } .step:last-child { border-bottom: 0; } .step .z { width: 6px; align-self: stretch; border-radius: 3px; min-height: 38px; }
 .step .mid { flex: 1; min-width: 0; } .step .mid b { font-size: 17px; font-weight: 800; } .step .mid div { font-size: 13px; color: var(--ink2); }
@@ -651,7 +645,7 @@ const FIELDS = ["start","sport","virtual","cat","name","min","km","elev","load",
 const SPORTS = { R: "ריצה", B: "רכיבה", S: "שחייה", W: "הליכה", O: "אחר" };
 const CAT = { easy: "קל", int: "אינטרוולים", tempo: "טמפו", long: "ארוך", race: "מרוץ" };
 const ICON = {
-  down: '<path d="M6 9l6 6 6-6"/>',
+  bars: '<path d="M5 20V11M12 20V5M19 20v-6"/>', down: '<path d="M6 9l6 6 6-6"/>',
   R: '<path d="M13 4a2 2 0 1 0 0 .01M7 21l3-6 3 2v5M10 15l1-5 4 3 3-1M8 10l3-2"/>',
   B: '<circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-8h5l3 8M10 8l3 8h-3M14 5h2"/>',
   S: '<path d="M3 17c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0M3 13c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0M15 4a2 2 0 1 0 0 .01M8 10l3-4 3 3"/>',
@@ -1134,7 +1128,6 @@ function dayCurve(el, head, rows, name, color, o = {}) {
 }
 
 /* ================= today ================= */
-const srcTag = f => !f ? "" : f.src === "both" ? `<span class="src ok">${ic("check")}שעון ואייפון</span>` : f.src === "a" ? `<span class="src">${ic("phone")}אייפון</span>` : `<span class="src">${ic("watch")}שעון</span>`;
 function lanesSVG(rows, big, small) {               // an athletics track: each lane fills from the finish line, counter-clockwise
   const cx = 170, cy = 107, s = 67;
   const path = r => `M${cx + s} ${cy + r}A${r} ${r} 0 0 0 ${cx + s} ${cy - r}L${cx - s} ${cy - r}A${r} ${r} 0 0 0 ${cx - s} ${cy + r}Z`;
@@ -1183,62 +1176,58 @@ function viewHome() {
   const sub = [isT ? fmtDay(fromKey(d)) : fromKey(d).toLocaleDateString("he-IL", { day: "numeric", month: "long" }), isT && g.asof && g.asof.slice(0, 10) === d ? `השעון עד ${g.asof.slice(11)}` : ""].filter(Boolean).join(" · ");
   let h = header(isT ? "היום" : fromKey(d).toLocaleDateString("he-IL", { weekday: "long" }), sub) + dayStrip(d) + (isT && isPhone && gReady() && watchAge() > 45 ? `<button class="btn quiet" data-gsync style="margin-top:12px">${ic("watch")} לסנכרן את השעון עכשיו</button>` : "") + morningHTML(d);
 
-  h += `<div class="card track">${lanesSVG([[(steps?.v || 0) / goal, "var(--steps)"], [(w.kcal_act || 0) / kg, "var(--kcal)"], [im / ig, "var(--im)"]], steps ? nf(steps.v) : "–", S.data.rest && isT ? "צעדים" : `צעדים מתוך ${nf(goal)}`)}
+  const rest = S.data.rest && isT, early = isT && new Date().getHours() < 12, total = w.kcal != null;
+  /* The big number is everything burned today; the lanes are how far each kind of movement got. */
+  const hero = `<div class="card track"><button class="heroB" data-go="m/${total ? "kcal" : "steps"}/7">${lanesSVG([[(w.kcal_act || 0) / kg, "var(--kcal)"], [(steps?.v || 0) / goal, "var(--steps)"], [im / ig, "var(--im)"]], total ? nf(w.kcal) : steps ? nf(steps.v) : "–", total ? (isT ? "קלוריות היום" : "קלוריות") : "צעדים")}</button>
     <div class="legend3">
-      <button data-go="m/steps/7"><span class="k"><i style="background:var(--steps)"></i>צעדים</span><b class="num">${S.data.rest && isT ? nf(steps?.v || 0) : Math.round((steps?.v || 0) / goal * 100) + "%"}</b>${steps ? srcTag(steps) : '<span class="g">אין נתון</span>'}</button>
-      <button data-go="m/kcal/7"><span class="k"><i style="background:var(--kcal)"></i>קל׳ פעילות</span><b class="num">${w.kcal_act != null ? nf(w.kcal_act) : "–"}</b><span class="g">${g.kcal != null ? `מתוך ${n(nf(w.kcal))}` : `יום רגיל: ${n(nf(kg))}`}</span></button>
-      <button data-go="m/im/7"><span class="k"><i style="background:var(--im)"></i>דק׳ עצימות</span><b class="num">${nf(im)}</b><span class="g">7 ימים, יעד ${n(ig)}</span></button></div></div>`;
+      <button data-go="m/kcal/7"><span class="k"><i style="background:var(--kcal)"></i>מתוכן בפעילות</span><b class="num">${w.kcal_act != null ? nf(w.kcal_act) : "–"}</b><span class="g">${rest ? "" : `ביום רגיל ${n(nf(kg))}`}</span></button>
+      <button data-go="m/steps/7"><span class="k"><i style="background:var(--steps)"></i>צעדים</span><b class="num">${steps ? nf(steps.v) : "–"}</b><span class="g">${rest ? "" : `מתוך ${n(nf(goal))}`}</span></button>
+      <button data-go="m/im/7"><span class="k"><i style="background:var(--im)"></i>דק׳ עצימות</span><b class="num">${nf(im)}</b><span class="g">${rest ? "7 ימים" : `7 ימים, יעד ${n(ig)}`}</span></button></div></div>`;
   S.after.push(() => requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll(".lane.v").forEach(p => { p.style.strokeDasharray = `${p.dataset.q} 1000`; }))));
 
-  const r = (S.data.readiness || {})[d];
-  if (r) h += `<button class="card rstrip" data-go="ready"><span class="sc num" style="color:${BANDS[r.band][1]}">${r.score}</span><span><span class="t">מוכנות ${BANDS[r.band][0]}</span><span class="s" style="display:block">${adviceOn(d, r.band)}</span></span><span class="go">${ic("go")}</span></button>`;
-  if (!S.garmin[d]) h += `<div class="notice">${ic("watch")}<div><b>אין נתונים מהשעון ${isT ? "היום" : "ביום הזה"}</b><span class="mut">${isT ? "פותחים את Garmin Connect בטלפון כדי שהשעון יסתנכרן. הנתונים יופיעו כאן בסנכרון הבא." : "השעון לא סונכרן או לא היה על היד."}</span></div></div>`;
+  const r = (S.data.readiness || {})[d], lim = r && FACTORS.find(f => f[0] === r.limiter), low = r && r.factors?.[r.limiter]?.v < 75, plan = early && !rest && S.data.plan?.[d];
+  const ready = !r ? "" : `<button class="card rstrip" data-go="ready"><span class="sc num" style="color:${BANDS[r.band][1]}">${r.score}</span><span><span class="t">מוכנות ${BANDS[r.band][0]}</span><span class="s" style="display:block">${adviceOn(d, r.band)}${low && lim && ["moderate", "low", "poor"].includes(r.band) ? `. מוריד: ${lim[1]}` : ""}</span>${plan ? `<span class="s pl" style="display:block">להיום: ${esc(plan.he)}</span>` : ""}</span><span class="go">${ic("go")}</span></button>`;
+  const missing = S.garmin[d] ? "" : `<div class="notice">${ic("watch")}<div><b>אין נתונים מהשעון ${isT ? "היום" : "ביום הזה"}</b><span class="mut">${isT ? "פותחים את Garmin Connect בטלפון כדי שהשעון יסתנכרן. הנתונים יופיעו כאן בסנכרון הבא." : "השעון לא סונכרן או לא היה על היד."}</span></div></div>`;
+  let sleepH = "";
+  if (w.sleep != null) {
+    const st = stagesOf(g).map(p => [p.name, p.h, p.c, 0, hhmm(p.h * 60)]);
+    sleepH = `<button class="card" data-go="m/sleep/1">${mhead("moon", "var(--sleep)", isT ? "הלילה" : "שינה", hhmm(w.sleep * 60), "שעות", `${w.ss != null ? `ציון <b class="num">${w.ss}</b><br>` : ""}${g.sleep_from && g.sleep_to ? n(`${g.sleep_from.slice(11)}–${g.sleep_to.slice(11)}`) : g.sleep_need_min ? `צורך ${n(hhmm(g.sleep_need_min))}` : ""}`)}${sum(st.map(x => x[1])) ? stack(st) + keys(st) : ""}</button>`;
+  }
 
-  if (g.kcal != null) h += `<button class="card" data-go="m/kcal/7">${kcalHTML(d)}</button>`;
-
+  /* Before noon the day has barely moved: readiness comes first, and the night right after the numbers. */
+  h += early ? ready + missing + hero + sleepH : hero + ready + missing;
   if (g.bb_max != null) {
     const has = cur.bb?.length > 2, now = isT && g.bb_now != null ? g.bb_now : g.bb_max, line = curveOf(d, "bb"), stale = isT && g.asof?.slice(0, 10) === d && (Date.now() - new Date(g.asof)) > 45 * 60000;
     h += `<button class="card" data-go="m/bb/1">${mhead("battery", "var(--bb)", "Body Battery", now, isT && g.bb_now != null ? (stale ? `ב-${g.asof.slice(11)}` : "עכשיו") : "שיא היום", `${g.bb_charged != null ? `נטען <b class="num">+${g.bb_charged}</b><br>` : ""}${g.bb_drained != null ? `התרוקן <b class="num">−${g.bb_drained}</b>` : `טווח <b class="num">${g.bb_min}–${g.bb_max}</b>`}`)}
       ${has ? '<div class="chart" id="cBb"></div>' : `<div class="stack"><i style="flex:${g.bb_min || 0};background:var(--raise)"></i><i style="flex:${Math.max(1, g.bb_max - (g.bb_min || 0))};background:var(--bb)"></i><i style="flex:${Math.max(0.1, 100 - g.bb_max)};background:var(--raise)"></i></div>`}</button>`;
     if (has) S.after.push(() => dayCurve($("cBb"), null, line, "Body Battery", "var(--bb)", { zero: true, hole: 600, between: true }));
   }
-  if (w.sleep != null) {
-    const st = stagesOf(g).map(p => [p.name, p.h, p.c, 0, hhmm(p.h * 60)]);
-    h += `<button class="card" data-go="m/sleep/1">${mhead("moon", "var(--sleep)", isT ? "הלילה" : "שינה", hhmm(w.sleep * 60), "שעות", `${w.ss != null ? `ציון <b class="num">${w.ss}</b><br>` : ""}${g.sleep_from && g.sleep_to ? n(`${g.sleep_from.slice(11)}–${g.sleep_to.slice(11)}`) : g.sleep_need_min ? `צורך ${n(hhmm(g.sleep_need_min))}` : ""}`)}${sum(st.map(x => x[1])) ? stack(st) + keys(st) : ""}</button>`;
-  }
+  if (!early) h += sleepH;
   if (g.rhr != null || w.rhr != null) {
     const has = cur.hr?.length > 2;
     h += `<button class="card" data-go="m/rhr/${has ? 1 : 30}">${mhead("heart", "var(--hr)", "דופק", g.rhr ?? w.rhr, "במנוחה", g.hr_max != null ? `גבוה <b class="num">${g.hr_max}</b><br>נמוך <b class="num">${g.hr_min ?? "–"}</b>` : "")}${has ? '<div class="chart" id="cHr"></div>' : ""}</button>`;
     if (has) S.after.push(() => dayCurve($("cHr"), null, cur.hr, "דופק", "var(--hr)"));
   }
-  const halves = [];
-  if (g.stress != null) {
-    const st = [["רגיעה", g.st_rest, "var(--z1)", 0], ["נמוך", g.st_low, "var(--stress)", .4], ["בינוני", g.st_med, "var(--stress)", .7], ["גבוה", g.st_high, "var(--stress)", 1]].map(p => [p[0], p[1] || 0, p[2], p[3]]);
-    halves.push(`<button class="half" data-go="m/stress/7"><span class="k" style="color:var(--stress)">${ic("wave")}סטרס</span><span class="v num">${g.stress}</span><span class="d">${g.stress <= 25 ? "רגוע" : g.stress <= 50 ? "נמוך" : g.stress <= 75 ? "בינוני" : "גבוה"}${g.st_rest ? `, ${hm(g.st_rest)} רגיעה` : ""}</span>${sum(st.map(x => x[1])) ? `<span class="foot">${stack(st, "thin")}</span>` : ""}</button>`);
-  }
-  if (km) halves.push(`<button class="half" data-go="m/km/7"><span class="k" style="color:var(--steps)">${ic("route")}מרחק</span><span class="v num">${km.v.toFixed(1)}<small>ק״מ</small></span><span class="d">הליכה וריצה</span><span class="foot">${srcTag(km)}</span></button>`);
-  if (fl) halves.push(`<button class="half" data-go="m/floors/7"><span class="k" style="color:var(--im)">${ic("stairs")}קומות</span><span class="v num">${nf(fl.v)}</span><span class="d">${g.floors_goal ? `יעד ${n(g.floors_goal)}` : "עלייה"}</span><span class="foot">${srcTag(fl)}</span></button>`);
-  if (halves.length) h += `<div class="halves">${halves.join("")}</div>`;
-
-  const wk = Array.from({ length: 7 }, (_, i) => addDays(d, i - 6)), avg = median(wk.map(x => S.well[x]?.steps).filter(x => x != null));
-  h += `<div class="sec"><h2>צעדים בשבוע</h2><button data-go="week">סיכום השבוע</button></div>` + chartCard("cWk", "", "", (el, head) => barChart(el, wk.map(x => ({ x: fromKey(x), y: S.well[x]?.steps ?? null })), { name: "צעדים", color: "var(--steps)", goal, fmt: nf, head, xlab: x => x.toLocaleDateString("he-IL", { weekday: "narrow" }), when: x => x.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "numeric" }) }), "", "m/steps/7");
-  return h + `<div class="sec"><h2>שעון ואייפון</h2><button data-go="phone">איך זה עובד</button></div>` + crossHTML(d);
+  const row = (icon, name, v, go, warn) => `<button class="set row" data-go="${go}"><span${warn ? ' style="color:var(--warn)"' : ""}>${ic(icon)}</span><span class="nm">${name}</span>${v ? `<b>${v}</b>` : ""}${ic("go")}</button>`, a = appleStatus();
+  const st = g.stress == null ? "" : g.stress <= 25 ? "רגוע" : g.stress <= 50 ? "נמוך" : g.stress <= 75 ? "בינוני" : "גבוה";
+  h += `<div class="list" style="margin-top:12px">${km ? row("route", "מרחק", `${n(km.v.toFixed(1))} ק״מ`, "m/km/7") : ""}${fl ? row("stairs", "קומות", `${n(nf(fl.v))}${g.floors_goal && !rest ? ` <small>מתוך ${n(g.floors_goal)}</small>` : ""}`, "m/floors/7") : ""}${g.stress != null ? row("wave", "סטרס", `${n(g.stress)} <small>${st}</small>`, "m/stress/7") : ""}${row("bars", "סיכום השבוע", "", "week")}${a.stale ? row("phone", "האייפון לא שולח נתונים", "", "phone", 1) : steps?.tag === "need" ? row("phone", "חסרים צעדים מהזמן בלי השעון", "", "phone", 1) : ""}</div>`;
+  return h;
 }
-const ST = { watch: ["מהשעון", "var(--good)"], mix: ["הושלם מהאייפון", "var(--im)"], phone: ["מהאייפון", "var(--im)"], need: ["חסרות שעות", "var(--warn)"] };
+const ST = { watch: ["מהשעון", "var(--ink)"], mix: ["הושלם מהאייפון", "var(--ink3)"], phone: ["מהאייפון", "var(--ink3)"], need: ["חסרות שעות", "var(--warn)"] };
 /* The day as one strip: when the watch was worn. */
 function wearHTML(d) {
   const off = S.data.mix?.[d]?.off; if (!off) return "";
   const asof = S.garmin[d]?.asof, end = d === today() && asof?.slice(0, 10) === d ? +asof.slice(11, 13) * 60 + +asof.slice(14, 16) : d === today() ? (off.length ? off[off.length - 1][1] : 1440) : 1440, lost = sum(off.map(([a, b]) => b - a));
   const seg = (a, b, c) => `<i style="left:${a / 14.4}%;width:${Math.max(.6, (b - a) / 14.4)}%;background:${c}"></i>`;
-  return `<div class="x"><div class="top"><span>השעון על היד</span><b class="num">${hhmm(end - lost)}<small> שע׳</small></b></div><div class="wear" role="img" aria-label="${lost ? "לא על היד " + offText(off) : "כל הזמן"}">${seg(0, end, "var(--steps)")}${off.map(([a, b]) => seg(a, b, "var(--im)")).join("")}</div>
-    <div class="wearx num"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div><div class="keys"><span><i style="background:var(--steps)"></i>שעון</span><span><i style="background:var(--im)"></i>לא על היד</span></div></div>`;
+  return `<div class="x"><div class="top"><span>השעון על היד</span><b class="num">${hhmm(end - lost)}<small> שע׳</small></b></div><div class="wear" role="img" aria-label="${lost ? "לא על היד " + offText(off) : "כל הזמן"}">${seg(0, end, "var(--ink)")}${off.map(([a, b]) => seg(a, b, "var(--ink3)")).join("")}</div>
+    <div class="wearx num"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div><div class="keys"><span><i style="background:var(--ink)"></i>שעון</span><span><i style="background:var(--ink3)"></i>לא על היד</span></div></div>`;
 }
 function crossHTML(d) {
   const rows = Object.entries(SHARED).map(([m, [name, , , fmt]]) => {
     const f = fuse(d, m); if (!f || (f.a == null && m !== "steps")) return ""; const top = f.v || 1, [st, c] = ST[f.tag];
     const line = (label, v, col) => `<span>${label}</span><span class="bar"><i style="width:${Math.min(100, (v || 0) / top * 100)}%;background:${col}"></i></span><b class="num">${v == null ? "–" : fmt(v)}</b>`;
     const phone = f.tag === "phone" ? f.a : f.add;
-    return `<div class="x"><div class="top"><span>${name} <b class="num">${fmt(f.v)}</b></span><span class="tag" style="--c:${c}"><i></i>${st}</span></div><div class="pair">${line("מהשעון", f.g, f.tag === "phone" ? "var(--ink3)" : "var(--steps)")}${phone != null ? line("מהאייפון", phone, "var(--im)") : ""}</div><div class="why">${f.why}</div></div>`;
+    return `<div class="x"><div class="top"><span>${name} <b class="num">${fmt(f.v)}</b></span><span class="tag" style="--c:${c}"><i></i>${st}</span></div><div class="pair">${line("מהשעון", f.g, f.tag === "phone" ? "var(--ink3)" : "var(--ink)")}${phone != null ? line("מהאייפון", phone, "var(--ink3)") : ""}</div><div class="why">${f.why}</div></div>`;
   }).join("");
   const a = appleStatus();
   return `<div class="card">${wearHTML(d)}${rows || '<div class="empty">אין נתונים ליום הזה</div>'}</div>${a.stale ? `<div class="notice">${ic("phone")}<div><b>${a.text}</b><span class="mut">${a.why}</span><br><button data-go="phone">לתקן את זה</button></div></div>` : `<div class="state ok" style="margin-inline:4px">${ic("okc")}<span>${a.text}</span></div>`}`;
@@ -1254,7 +1243,7 @@ function appleStatus() {
 
 /* ================= one metric over time ================= */
 const METRICS = {
-  steps: { t: "צעדים", k: "steps", c: "var(--steps)", f: nf, bar: 1, goal: () => stepGoal(today()) }, km: { t: "מרחק", k: "km", c: "var(--steps)", f: v => v.toFixed(1) + " ק״מ", yf: v => v, bar: 1 }, floors: { t: "קומות", k: "floors", c: "var(--im)", f: nf, bar: 1 },
+  steps: { t: "צעדים", k: "steps", c: "var(--steps)", f: nf, bar: 1, goal: () => stepGoal(today()) }, km: { t: "מרחק", k: "km", c: "var(--steps)", f: v => v.toFixed(1) + " ק״מ", yf: v => v, bar: 1 }, floors: { t: "קומות", k: "floors", c: "var(--steps)", f: nf, bar: 1 },
   kcal: { t: "קלוריות", k: "kcal_all", c: "var(--kcal)", f: nf, bar: 1, note: "כל מה ששרפת. החלק הצהוב: מפעילות", sub: w => w.kcal_act != null ? `פעילות ${nf(w.kcal_act)}` : "",
     parts: w => w.kcal == null ? [[w.kcal_act, "var(--kcal)"]] : [[w.kcal_act || 0, "var(--kcal)"], [w.kcal - (w.kcal_act || 0), "var(--z1)"]] }, im: { t: "דקות עצימות", k: "im", c: "var(--im)", f: nf, bar: 1, note: "דקה עצימה נספרת פעמיים, כמו ב-Garmin." },
   bb: { t: "Body Battery, שיא יומי", k: "bb_max", c: "var(--bb)", f: v => String(Math.round(v)), day: { k: "bb", t: "Body Battery", o: { zero: true, hole: 600, between: true } } },
@@ -1262,7 +1251,8 @@ const METRICS = {
     parts: w => { const p = stagesOf(w).filter(x => x.k !== "a" && x.h).map(x => [x.h, x.c]); return p.length ? p : [[w.sleep, "var(--sleep)"]]; } },
   rhr: { t: "דופק במנוחה", k: "rhr", c: "var(--hr)", f: v => String(Math.round(v)), base: 1, low: 1, day: { k: "hr", t: "דופק", o: {} } }, stress: { t: "סטרס ממוצע", k: "stress", c: "var(--stress)", f: v => String(Math.round(v)), base: 1, low: 1 }, hrv: { t: "HRV לילי", k: "hrv", c: "var(--hrv)", f: v => `\u2066${Math.round(v)} ms\u2069`, yf: v => v, base: 1 },
 };
-function baseline(k, days) { const v = days.map(d => S.well[d]?.[k]).filter(x => x != null); if (v.length < 7) return null; const m = sum(v) / v.length, sd = Math.sqrt(sum(v.map(x => (x - m) ** 2)) / v.length); return [m - Math.max(sd, m * .04), m + Math.max(sd, m * .04)]; }
+/* The usual range: the 30 days before today, whatever period the chart shows. */
+function baseline(k) { const v = Array.from({ length: 30 }, (_, i) => S.well[addDays(today(), -i - 1)]?.[k]).filter(x => x != null); if (v.length < 7) return null; const m = sum(v) / v.length, sd = Math.sqrt(sum(v.map(x => (x - m) ** 2)) / v.length); return [m - Math.max(sd, m * .04), m + Math.max(sd, m * .04)]; }
 /* Bars for more than 4 months would be thinner than a pixel, so they become a daily average per week. */
 function byWeek(pts) {
   const out = new Map();
@@ -1279,7 +1269,7 @@ function metricChart(id, key, range, title, note, go = `m/${key}/${range}`) {
   const when = (x, p) => [p?.week ? `שבוע ${fmtDM(x)}, ממוצע ליום` : range <= 7 ? x.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "numeric" }) : fmtShort(x), p?.y != null && m.sub ? m.sub(p.w || {}, p.y) : ""].filter(Boolean).join(" · ");
   return chartCard(id, title ?? m.t, note ?? m.note ?? "", (el, head) => m.bar
     ? barChart(el, pts, { name: m.t, color: m.c, fmt: m.f, yfmt: m.yf, goal, head, when, xlab: range <= 7 ? x => x.toLocaleDateString("he-IL", { weekday: "narrow" }) : undefined })
-    : lineChart(el, [{ name: m.t, color: m.c, pts, area: true }], { fmt: m.f, yfmt: m.yf, head, when, band: m.base ? baseline(m.k, days) : null }), "", go);
+    : lineChart(el, [{ name: m.t, color: m.c, pts, area: true }], { fmt: m.f, yfmt: m.yf, head, when, band: m.base ? baseline(m.k) : null }), "", go);
 }
 
 /* ================= a chart's own page: pick the time range ================= */
@@ -1347,7 +1337,7 @@ const CHARTS = {
   }],
   load: ["עומס שבועי", (id, range, go) => {
     const nW = Math.min(52, Math.max(6, Math.ceil(range / 7))), weeks = Array.from({ length: nW }, (_, i) => weekStats(nW - 1 - i));
-    return chartCard(id, "עומס שבועי", "", (el, head) => barChart(el, weeks.map(w => ({ x: w.start, y: Math.round(w.load) })), { name: "עומס", color: "var(--kcal)", pick: weeks.length - (weeks[weeks.length - 1].load ? 1 : 2), fmt: nf, head, when: x => `שבוע ${fmtDM(x)}` }), "", go);
+    return chartCard(id, "עומס שבועי", "", (el, head) => barChart(el, weeks.map(w => ({ x: w.start, y: Math.round(w.load) })), { name: "עומס", color: "var(--load)", pick: weeks.length - (weeks[weeks.length - 1].load ? 1 : 2), fmt: nf, head, when: x => `שבוע ${fmtDM(x)}` }), "", go);
   }],
   p10: ["תחזית 10 ק״מ", (id, range, go) => chartCard(id, "תחזית 10 ק״מ", "גבוה בגרף = מהיר יותר", (el, head) => lineChart(el, [{ name: "10 ק״מ", color: "var(--bb)", pts: perfPts(S.data.perf?.predict?.series, range).map(p => ({ x: fromKey(p[0]), y: p[2] })) }], { invert: true, fmt: fmtTime, yfmt: fmtTime, head }), "", go)],
   eff: ["קצב באותו דופק", (id, range, go) => chartCard(id, "קצב באותו דופק", S.data.perf?.eff ? `ריצות קלות בדופק ${S.data.perf.eff.ref_hr}. גבוה בגרף = יעיל יותר` : "צריך כמה שבועות של ריצות קלות", (el, head) => lineChart(el, [{ name: "קצב", color: "var(--im)", pts: perfPts(S.data.perf?.eff?.series, range).map(p => ({ x: fromKey(p[0]), y: p[1] })) }], { invert: true, fmt: mmss, yfmt: mmss, head }), "", go)],
@@ -1581,7 +1571,7 @@ function pageSleep(range) {
 }
 
 /* ================= readiness ================= */
-const BANDS = { prime: ["שיא", "var(--hrv)"], high: ["גבוהה", "var(--good)"], moderate: ["בינונית", "var(--kcal)"], low: ["נמוכה", "var(--z4)"], poor: ["חלשה", "var(--bad)"] };
+const BANDS = { prime: ["שיא", "var(--good)"], high: ["גבוהה", "var(--good)"], moderate: ["בינונית", "var(--mid)"], low: ["נמוכה", "var(--warn)"], poor: ["חלשה", "var(--bad)"] };
 const FACTORS = [["sleep", "שינה הלילה", 25], ["recovery", "התאוששות מאימונים", 20], ["hrv", "HRV", 20], ["load", "עומס אימונים", 15], ["sleep_hist", "3 לילות אחרונים", 10], ["stress", "סטרס, 3 ימים", 10], ["feel", "ההרגשה שלך", 10]];
 const CHECKIN = { sore: ["כאב שרירים", ["נמוך", "בינוני", "גבוה", "קיצוני"]], fat: ["עייפות", ["נמוכה", "בינונית", "גבוהה", "קיצונית"]],
   mood: ["מצב רוח", ["מצוין", "טוב", "סביר", "עצבני"]], motiv: ["מוטיבציה", ["גבוהה מאוד", "גבוהה", "בינונית", "נמוכה"]], stress: ["סטרס", ["נמוך", "בינוני", "גבוה", "קיצוני"]] };
@@ -1616,7 +1606,7 @@ function viewReady() {
   let h = header("מוכנות", isT ? "נכון להבוקר" : `עדכון אחרון: ${fmtDay(fromKey(r.day))}`) + `<div class="card gauge">${gaugeSVG(r.score, bc)}
     <div class="c"><b class="num">${r.score}</b><div style="color:${bc}">${bn}</div></div><p>${adviceOn(r.day, r.band)}.</p>${lim && worst < 75 ? `<div class="lim">מה שמוריד את הציון: ${lim[1]}</div>` : ""}</div>`;
   h += signsHTML() + planCard();
-  const tone = v => v >= 75 ? "var(--good)" : v >= 50 ? "var(--kcal)" : "var(--z4)";
+  const tone = v => v >= 75 ? "var(--good)" : v >= 50 ? "var(--mid)" : v >= 25 ? "var(--warn)" : "var(--bad)";
   h += `<div class="sec"><h2>ממה הציון בנוי</h2><span>נגיעה לפירוט</span></div><div class="card" style="padding-block:4px">${FACTORS.filter(([k]) => r.factors[k]).map(([k, name, w]) => {
     const f = r.factors[k], op = S.fac === k;
     return `<button class="fac" data-factor="${k}" aria-expanded="${op}"><div class="r"><span class="nm">${name}</span><span class="bar"><i style="width:${Math.max(3, f.v)}%;background:${tone(f.v)}"></i></span><b class="num">${f.v}</b></div>${op ? `<div class="det">${esc(factorText(k, f))} משקל בציון: ${w}%.</div>` : ""}</button>`;
@@ -1624,7 +1614,7 @@ function viewReady() {
   const days = Array.from({ length: 14 }, (_, i) => addDays(today(), i - 13));
   h += `<div class="sec"><h2>שבועיים אחרונים</h2></div>` + chartCard("cR", "ציון יומי", "", (el, head) => barChart(el, days.map(d => ({ x: fromKey(d), y: R[d]?.score ?? null, c: R[d] ? BANDS[R[d].band][1] : "" })), { name: "מוכנות", fmt: v => `${v}`, head, when: (x, p) => `${fmtShort(x)}${p.y != null ? " · " + BANDS[bandOf(p.y)][0] : ""}` }), "", "m/ready/30");
   if (r.factors.load) h += loadCard(r.factors.load);
-  return h + metricChart("cHrv", "hrv", 30, "HRV לילי", "הרצועה היא הטווח הרגיל שלך. מתחתיה: סימן לעייפות") + metricChart("cRhr", "rhr", 30, "דופק במנוחה", "הרצועה היא הטווח הרגיל שלך. מעליה: סימן לעייפות");
+  return h + metricChart("cHrv", "hrv", 30, "HRV לילי", "הרצועה: הטווח הרגיל שלך, לפי 30 הימים האחרונים. מתחתיה: סימן לעייפות") + metricChart("cRhr", "rhr", 30, "דופק במנוחה", "הרצועה: הטווח הרגיל שלך, לפי 30 הימים האחרונים. מעליה: סימן לעייפות");
 }
 function loadCard(f) {
   const x = v => Math.max(0, Math.min(100, (v - 0.4) / 1.6 * 100));
@@ -1705,7 +1695,7 @@ function drawCurves(a, st, from, len) {
   const bike = a.sport === "B", speed = st.v && st.v.map(v => bike ? (v != null ? v * 3.6 : null) : v && v > 0.8 ? 1000 / v : null), lens = [30, 15, 5].filter(l => l < dur * .8);
   const bar = lens.length ? `<div class="card" style="padding-block:12px"><div class="chips win" style="margin:0">${[[0, "כל האימון"], ...lens.map(l => [l, `${l} דק׳`])].map(([l, t]) => `<button class="chip ${l === len ? "on" : ""}" data-len="${l}">${t}</button>`).join("")}</div>${len ? pager(`דקות ${n(`${Math.round(from)}–${Math.round(Math.min(to, dur))}`)}`, "", from > 0, to < dur) : ""}</div>` : "";
   box.innerHTML = bar + (st.hr ? chartCard("wHr", "דופק", "", (el, head) => lineChart(el, [{ name: "דופק", color: "var(--hr)", pts: pts(st.hr), area: true }], { ...o, fmt: v => String(Math.round(v)), head })) : "")
-    + (st.w ? chartCard("wW", "הספק", "", (el, head) => lineChart(el, [{ name: "הספק", color: "var(--kcal)", pts: pts(st.w), area: true }], { ...o, fmt: v => Math.round(v) + "W", yfmt: v => v, head })) : speed ? chartCard("wV", bike ? "מהירות" : "קצב", bike ? "" : "גבוה בגרף = מהיר יותר", (el, head) => lineChart(el, [{ name: "קצב", color: "var(--steps)", pts: pts(speed), area: bike }], { ...o, invert: !bike, fmt: v => bike ? v.toFixed(1) : mmss(v), yfmt: v => bike ? v : mmss(v), head })) : "");
+    + (st.w ? chartCard("wW", "הספק", "", (el, head) => lineChart(el, [{ name: "הספק", color: "var(--load)", pts: pts(st.w), area: true }], { ...o, fmt: v => Math.round(v) + "W", yfmt: v => v, head })) : speed ? chartCard("wV", bike ? "מהירות" : "קצב", bike ? "" : "גבוה בגרף = מהיר יותר", (el, head) => lineChart(el, [{ name: "קצב", color: "var(--steps)", pts: pts(speed), area: bike }], { ...o, invert: !bike, fmt: v => bike ? v.toFixed(1) : mmss(v), yfmt: v => bike ? v : mmss(v), head })) : "");
   S.after.forEach(x => x()); S.after = [];
   box.querySelectorAll("[data-len]").forEach(b => b.addEventListener("click", () => { const l = Number(b.dataset.len); drawCurves(a, st, l ? Math.min(from, Math.max(0, dur - l)) : 0, l); }));
   box.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => drawCurves(a, st, Math.max(0, Math.min(dur - len, from + Number(b.dataset.step) * len)), len)));
@@ -1722,7 +1712,7 @@ function viewTrends() {
   const seg = [["rec", "גוף"], ["fit", "כושר"], ["perf", "ביצועים"]], P = S.data.perf || {}, from = addDays(today(), -S.range), T = P.predict?.times;
   let h = header("מגמות", "גרירה: ערך. נגיעה: טווחי זמן") + `<div class="seg" role="tablist">${seg.map(([k, t]) => `<button data-seg="${k}" role="tab" aria-selected="${S.seg === k}" class="${S.seg === k ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="chips">${[[30, "30 יום"], [90, "3 חודשים"], [365, "שנה"]].map(([r, t]) => `<button class="chip ${S.range === r ? "on" : ""}" data-range="${r}">${t}</button>`).join("")}</div>`;
-  if (S.seg === "rec") return h + metricChart("t1", "sleep", S.range) + metricChart("t2", "hrv", S.range, "HRV לילי", "הרצועה: הטווח הרגיל שלך") + metricChart("t3", "rhr", S.range, "דופק במנוחה", "הרצועה: הטווח הרגיל שלך") + metricChart("t4", "bb", S.range) + metricChart("t5", "stress", S.range, "סטרס ממוצע", "הרצועה: הטווח הרגיל שלך") + metricChart("t6", "steps", S.range) + metricChart("t7", "kcal", S.range);
+  if (S.seg === "rec") return h + metricChart("t1", "sleep", S.range) + metricChart("t2", "hrv", S.range, "HRV לילי", "הרצועה: הטווח הרגיל שלך, לפי 30 הימים האחרונים") + metricChart("t3", "rhr", S.range, "דופק במנוחה", "הרצועה: הטווח הרגיל שלך, לפי 30 הימים האחרונים") + metricChart("t4", "bb", S.range) + metricChart("t5", "stress", S.range, "סטרס ממוצע", "הרצועה: הטווח הרגיל שלך, לפי 30 הימים האחרונים") + metricChart("t6", "steps", S.range) + metricChart("t7", "kcal", S.range);
   if (S.seg === "fit") {
     const R = S.data.readiness || {}, rd = Object.keys(R).filter(d => d >= from).sort();
     return h + CHARTS.fit[1]("f1", S.range, `m/fit/${S.range}`) + CHARTS.load[1]("f2", S.range, `m/load/${S.range}`)

@@ -316,10 +316,15 @@ def local_now():
     return readiness.local_now().replace(second=0, microsecond=0)
 
 
-def drop_cut_day(days, stored):
-    """"The last 3 days" starts at this hour 3 days ago, so its first day is cut: never let it replace a stored one."""
+def drop_cut_day(days, hours, stored):
+    """"The last day / 3 days" may start at this hour and not at midnight, so the first day sent can be cut.
+    Its totals count only when they are not lower than what is stored: a day's count never goes down."""
     first = min(days, default=None)
-    return {d: v for d, v in days.items() if not (len(days) >= 3 and d == first and stored.get(d))}
+    if len(days) < 2 or first not in stored:
+        return days, hours
+    cut = {f for f, v in days[first].items() if f in SUM_FIELDS and v < stored[first].get(f, 0)}
+    clean = lambda x: {d: r for d, v in x.items() if (r := {f: y for f, y in v.items() if d != first or f not in cut})}
+    return clean(days), clean(hours)
 
 
 def merge_reading(stored, meta, days, now):
@@ -348,10 +353,10 @@ def merge_reading(stored, meta, days, now):
 def store(days, site=build.SITE, password=None, now=None, hours=None):
     password = password or envload.get("DASHBOARD_PASSWORD")
     box, data, _ = build.load_store(site, password)
-    days = drop_cut_day(days, data.get("apple", {}))
+    days, hours = drop_cut_day(days, hours or {}, data.get("apple", {}))
     apple, meta, worth = merge_reading(data.get("apple", {}), data.get("apple_meta", {}), days, now or local_now())
     old_h = data.get("apple_h", {})
-    new_h = {d: {**old_h.get(d, {}), **v} for d, v in drop_cut_day(hours or {}, old_h).items()}
+    new_h = {d: {**old_h.get(d, {}), **v} for d, v in hours.items()}
     worth = worth or any(d not in old_h for d in new_h)
     if not worth:
         return False

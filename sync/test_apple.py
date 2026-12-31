@@ -97,9 +97,11 @@ class Parse(unittest.TestCase):
         self.assertEqual(ai.parse_payload({"day": {"date": text + "9:00 AM\n" + text + "3:00 PM", "steps": "100\n50"}}), {d.isoformat(): {"steps": 150}})
 
     def test_cut_first_day_does_not_replace(self):
-        week = {f"2026-12-{i}": {"steps": 10} for i in (13, 14, 15)}
-        self.assertEqual(sorted(ai.drop_cut_day(week, {"2026-12-13": {"steps": 9000}})), ["2026-12-14", "2026-12-15"])
-        self.assertEqual(len(ai.drop_cut_day(week, {})), 3)
+        sent, minutes = {"2026-12-30": {"steps": 900}, "2026-12-31": {"steps": 50}}, {"2026-12-30": {"steps": [[1300, 900]]}, "2026-12-31": {"steps": [[60, 50]]}}
+        days, hours = ai.drop_cut_day(sent, minutes, {"2026-12-30": {"steps": 9000}})
+        self.assertEqual((list(days), list(hours)), (["2026-12-31"], ["2026-12-31"]))                      # cut: the fuller day stays
+        self.assertEqual(ai.drop_cut_day(sent, minutes, {"2026-12-30": {"steps": 400}}), (sent, minutes))    # yesterday was read midday: now complete
+        self.assertEqual(ai.drop_cut_day(sent, minutes, {}), (sent, minutes))
 
     def test_reading_time_and_throttle(self):
         at = lambda s: datetime.fromisoformat(s)

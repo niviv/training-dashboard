@@ -206,7 +206,7 @@ details.tbl { margin-top: 4px; font-size: 12px; color: var(--ink3); } details.tb
 .rep { border: 1.5px solid var(--line); border-radius: 18px; padding: 4px 12px; margin: 8px 0; } .rep .rh { display: flex; align-items: center; justify-content: space-between; padding: 8px 0 4px; font-weight: 800; }
 .warnl { color: var(--warn); font-size: 13px; margin-top: 8px; line-height: 1.5; }
 .done { text-align: center; padding: 22px 12px 8px; } .done svg.big { width: 64px; height: 64px; color: var(--good); } .done h2 { font-size: 24px; font-weight: 850; margin-top: 8px; }
-.steps { margin: 8px 0 0; padding: 0 20px 0 0; color: var(--ink2); font-size: 14px; line-height: 1.75; } .steps b { color: var(--ink); unicode-bidi: isolate; } .steps code { direction: ltr; unicode-bidi: isolate; font-size: 13px; background: var(--raise); padding: 1px 6px; border-radius: 6px; color: var(--ink); }
+.steps { margin: 8px 0 0; padding: 0 20px 0 0; color: var(--ink2); font-size: 14px; line-height: 1.75; } .steps b { color: var(--ink); unicode-bidi: plaintext; } .steps code { direction: ltr; unicode-bidi: isolate; font-size: 13px; background: var(--raise); padding: 1px 6px; border-radius: 6px; color: var(--ink); }
 .cfg { width: 100%; height: 96px; margin-top: 10px; font: 11px/1.4 ui-monospace, Menlo, monospace; direction: ltr; border: 1px solid var(--line); border-radius: 12px; padding: 8px; background: var(--raise); color: var(--ink2); }
 #toast { position: fixed; z-index: 40; left: 16px; right: 16px; top: calc(var(--safe-t) + 10px); margin: 0 auto; max-width: 420px; background: var(--ink); color: var(--bg); border-radius: 16px; padding: 13px 16px; font-weight: 650; font-size: 14px; display: flex; justify-content: space-between; gap: 12px; align-items: center; animation: rise .2s ease; box-shadow: 0 8px 30px rgb(0 0 0 / .35); } #toast button { color: inherit; text-decoration: underline; font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
@@ -908,6 +908,7 @@ function bind(root) {
   on("[data-more]", () => { S.weeks += 12; render(true); });
   on("[data-refresh]", () => doRefresh());
   on("[data-phone]", () => runShortcut());
+  on("[data-gsync]", () => { pref.set("gsync", "1"); runShortcut(GSYNC); });
   on("[data-restoff]", async el => { el.disabled = true; const w = S.well[today()] || {};
     try { await saveLog(today(), { fat: w.fat, sore: w.sore, log: (w.log || []).filter(t => t !== "rest" && t !== "sick") }); toast("מצב המנוחה כבוי. ההצעות יחזרו בסנכרון הבא"); } catch (e) { el.disabled = false; e.need ? location.hash = "#/morning" : toast(e.msg || "לא נשמר. כדאי לנסות שוב."); } });
 }
@@ -930,14 +931,18 @@ async function doRefresh() {
   if ($("refBtn")) $("refBtn").classList.remove("spin");
   if (got) return toast("הנתונים התעדכנו");
   const when = S.status ? ago(S.status.ran) : "";
-  if (isPhone) toast(`זה הכי חדש (סונכרן ${when})`, "משיכה מהאייפון", runShortcut, 7000); else toast(`זה הכי חדש (סונכרן ${when})`);
+  if (isPhone) toast(`זה הכי חדש (סונכרן ${when})`, gReady() ? "לסנכרן את השעון" : "משיכה מהאייפון", () => runShortcut(gReady() ? GSYNC : null), 7000); else toast(`זה הכי חדש (סונכרן ${when})`);
 }
 /* Runs the iPhone shortcut. It sends Health data to GitHub, which then syncs everything, Garmin included. */
 const scName = () => pref.get("shortcut", "בריאות לדשבורד");
-function runShortcut() {
+/* The watch reaches Garmin's servers only through the Garmin Connect app, and a web page cannot start that sync.
+   A second shortcut can: it opens Garmin Connect, waits, and then runs the first one. */
+const GSYNC = "Garmin Sync", watchAge = () => { const a = S.garmin?.[today()]?.asof; return a?.slice(0, 10) === today() ? (Date.now() - new Date(a)) / 60000 : null; };
+const gReady = () => pref.get("gsync", "") === "1";
+function runShortcut(name) {
   if (!isPhone) return toast("הקיצור רץ רק באייפון");
   S.waitUntil = Date.now() + 4 * 60000; S.waitCt = S.env?.ct;
-  location.href = "shortcuts://run-shortcut?name=" + encodeURIComponent(scName());
+  location.href = "shortcuts://run-shortcut?name=" + encodeURIComponent(typeof name === "string" ? name : scName());
 }
 async function waitForData() {                    // back from the shortcut: look for the new data every few seconds
   if (S.polling || !S.waitUntil) return;
@@ -1176,7 +1181,7 @@ function viewHome() {
   const t = today(), d = S.day && S.day <= t ? S.day : t, isT = d === t, g = S.garmin[d] || {}, w = S.well[d] || {}, cur = S.data.intraday?.[d] || {};
   const steps = fuse(d, "steps"), km = fuse(d, "km"), fl = fuse(d, "floors"), goal = stepGoal(d), kg = kcalGoal(), im = week7(d, "im"), ig = lastGoal("im_goal") || 150;
   const sub = [isT ? fmtDay(fromKey(d)) : fromKey(d).toLocaleDateString("he-IL", { day: "numeric", month: "long" }), isT && g.asof && g.asof.slice(0, 10) === d ? `השעון עד ${g.asof.slice(11)}` : ""].filter(Boolean).join(" · ");
-  let h = header(isT ? "היום" : fromKey(d).toLocaleDateString("he-IL", { weekday: "long" }), sub) + dayStrip(d) + morningHTML(d);
+  let h = header(isT ? "היום" : fromKey(d).toLocaleDateString("he-IL", { weekday: "long" }), sub) + dayStrip(d) + (isT && isPhone && gReady() && watchAge() > 45 ? `<button class="btn quiet" data-gsync style="margin-top:12px">${ic("watch")} לסנכרן את השעון עכשיו</button>` : "") + morningHTML(d);
 
   h += `<div class="card track">${lanesSVG([[(steps?.v || 0) / goal, "var(--steps)"], [(w.kcal_act || 0) / kg, "var(--kcal)"], [im / ig, "var(--im)"]], steps ? nf(steps.v) : "–", S.data.rest && isT ? "צעדים" : `צעדים מתוך ${nf(goal)}`)}
     <div class="legend3">
@@ -1894,6 +1899,9 @@ function pagePhone() {
       "<b>Choose</b> ← <b>Garmin Connect</b> ועוד אפליקציה שנפתחת כל יום. להשאיר מסומן <b>Is Opened</b>",
       "<b>Run Immediately</b>, ולכבות <b>Notify When Run</b>",
       `<b>Next</b> ← <b>${esc(scName())}</b>`, "למחוק את האוטומציה הישנה של 23:00"].map(li).join("")}</ol>`)}
+    ${sec("כפתור לסנכרון השעון", p("השעון מגיע לשרתים של Garmin רק דרך האפליקציה Garmin Connect. קיצור דרך קטן פותח אותה, מחכה שהשעון יסתנכרן, ומושך את הנתונים לכאן.") + `<ol class="steps">${[
+      "<b>Shortcuts</b> ← <b>+</b>, ולקרוא לו בדיוק <code>Garmin Sync</code>",
+      "פעולה: <b>Open App</b> ← <b>Garmin Connect</b>", "פעולה: <b>Wait</b> ← <b>40 seconds</b>", `פעולה: <b>Run Shortcut</b> ← <b>${esc(scName())}</b>`].map(li).join("")}</ol><button class="btn quiet" data-gsync style="margin-top:14px">${ic("watch")} לסנכרן את השעון עכשיו</button><div class="tiny mut" style="margin-top:8px">אחרי הלחיצה הראשונה כאן, הכפתור יופיע גם במסך הבית כשנתוני השעון ישנים מ-45 דקות.</div>`)}
     ${sec("3. לא חובה: עוד מדדים", p("כל מדד הוא פעולת <bdi>Find Health Samples</bdi> משלו, עם אותם מסננים ו-<b>Group By Hour</b> (כדי שהשליחה לא תהיה גדולה מדי), ושתי שורות במילון <code>day</code>:") + `<ul class="steps"><li><b>Walking + Running Distance</b>: <code>km</code> ו-<code>km_dates</code></li><li><b>Flights Climbed</b>: <code>flights</code> ו-<code>flights_dates</code></li><li><b>Active Energy</b>: <code>active_kcal</code> ו-<code>active_kcal_dates</code></li></ul>` + p("שינה, דופק, HRV וסטרס מגיעים רק מהשעון. לאייפון אין חיישן שמודד אותם, ולכן לילה בלי השעון יישאר ריק.", 12))}
     <div class="sec"><h2>שם קיצור הדרך</h2></div><div class="card" style="margin-top:0"><input class="field" id="scIn" value="${esc(scName())}" aria-label="שם קיצור הדרך"><div class="tiny mut" style="margin-top:8px">בדיוק כמו באפליקציית Shortcuts. הכפתור "למשוך עכשיו" מפעיל אותו לפי השם.</div></div>`);
   $("scIn").addEventListener("change", ev => { pref.set("shortcut", ev.target.value.trim() || "בריאות לדשבורד"); toast("השם נשמר"); });

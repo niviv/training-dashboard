@@ -45,10 +45,19 @@ jobs:
           done
           exit 1
 
-      # So the site shows it in a minute or two, with fresh Garmin data next to it. The sync's own chain
-      # notices the newer run, so this never creates a second chain.
+      # So the site shows it in a minute or two, with fresh Garmin data next to it. Also when the iPhone had
+      # nothing new: the watch may have just synced. At most 8 runs an hour, in case an automation fires a lot.
+      # The sync's own chain notices the newer run, so this never creates a second chain.
       - name: Start a full sync now
-        if: steps.store.outputs.pushed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run sync.yml -R "${{ github.repository }}"
+          REPO: ${{ github.repository }}
+          PUSHED: ${{ steps.store.outputs.pushed }}
+        run: |
+          recent=$(gh run list -R "$REPO" --workflow sync.yml -L 20 --json createdAt \
+            --jq '[.[] | select((now - (.createdAt | fromdateiso8601)) < 3600)] | length')
+          if [ "$PUSHED" = "true" ] || [ "$recent" -lt 8 ]; then
+            gh workflow run sync.yml -R "$REPO"
+          else
+            echo "enough runs this hour"
+          fi

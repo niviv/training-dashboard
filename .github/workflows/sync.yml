@@ -54,6 +54,8 @@ jobs:
           python sync/test_garmin.py
           python sync/test_apple.py
           python sync/test_readiness.py
+          python sync/test_signs.py
+          python sync/test_shoes.py
           python sync/test_plan_perf.py
           node sync/test_workout.js
           node sync/test_sw.js

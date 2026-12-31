@@ -5,6 +5,7 @@ Rules (simple and explainable, in the spirit of polarised training):
   readiness < 50            -> short recovery run
   readiness 50-74           -> easy run
   readiness >= 75:
+    several unusual nights in a row (signs.py)           -> easy run
     a hard session yesterday or 2 already this week      -> easy run (strides if fresh)
     Friday/Saturday and no long run in the last 6 days        -> long run
     otherwise                                                 -> quality: intervals and tempo alternate
@@ -68,6 +69,8 @@ def suggest(data, fields, today, ready):
         return easy("recovery", m, f"המוכנות {score}: ריצת התאוששות קצרה ונינוחה, בלי לדחוף.")
     if score < 75:
         return easy("easy", _r5(base), f"המוכנות {score}: יום רגיל. ריצה קלה באזור 2, בלי עצימות.")
+    if data.get("signs"):
+        return easy("easy", _r5(base), f"מוכנות {score}, אבל כמה לילות ברצף היו חריגים: עדיף קל היום.")
     if last_hard <= 1:
         return easy("easy", _r5(base), f"מוכנות {score}, אבל אתמול היה אימון קשה: עדיף קל היום.",
                     strides=tsb is not None and tsb > 5)

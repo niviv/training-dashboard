@@ -85,11 +85,12 @@ class Decide(unittest.TestCase):
         _, st = notify.decide(d, {}, MORNING)
         days = ["2026-12-19", "2026-12-18", "2026-12-17"]
         d["readiness"] = {x: {"score": 40, "band": "low", "factors": {"hrv": {"v": 30}, "load": {"v": 20, "acwr": 1.62}}} for x in days}
+        d["signs"] = {"nights": 2, "off": {"hrv": [41, 60], "rhr": [58, 52]}}
         status = {"sources": {"garmin": {"ok": False, "error": "HTTP 401 (key refused or expired)"}}}
         msgs, st = notify.decide(d, st, MORNING, status)
         kinds = [k for k, _ in msgs]
         self.assertIn("alert_load", kinds)
-        self.assertIn("alert_hrv", kinds)
+        self.assertIn("alert_signs", kinds)
         self.assertIn("alert_key_garmin", kinds)
         msgs, st = notify.decide(d, st, MORNING, status)
         self.assertEqual([k for k, _ in msgs if k.startswith("alert")], [])
@@ -102,6 +103,11 @@ class Decide(unittest.TestCase):
         weekly = [m for k, m in msgs if k == "weekly"]
         self.assertEqual(len(weekly), 1)
         self.assertIn("2 אימונים", weekly[0]["body"])
+        self.assertIn("20.0 ק״מ (+10.0)", weekly[0]["body"])
+        d["garmin"] = {f"2026-12-{i}": {"sleep_h": 7.5 if i >= 13 else 7.0, "rhr": 52} for i in range(10, 20)}
+        body = notify.weekly_message(d, sunday.date())["body"]
+        self.assertIn("שינה 7:30 (+0:30)", body)
+        self.assertTrue(body.endswith("דופק במנוחה 52"))                  # no change: no brackets
         msgs, _ = notify.decide(d, st, sunday)
         self.assertEqual([k for k, _ in msgs if k == "weekly"], [])
 

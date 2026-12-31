@@ -104,16 +104,38 @@ class Shape(unittest.TestCase):
         self.assertEqual(g.day_end(YDAY, TODAY, f"{YDAY}T12:00"), 1440)
         self.assertIsNone(g.day_end(TODAY, TODAY, None))
 
-    def test_iphone_only_fills_the_holes(self):
-        hours = {"steps": [0] * 9 + [1000, 600, 500] + [0] * 12, "km": [0] * 10 + [0.5] + [0] * 13}
-        self.assertEqual(wear.mix({YDAY: [[600, 690]]}, {YDAY: hours}), {YDAY: {"off": [[600, 690]], "add": {"steps": 850, "km": 0.5}}})
-        self.assertEqual(wear.mix({YDAY: []}, {YDAY: hours})[YDAY]["add"], {"steps": 0, "km": 0})   # worn all day: nothing from the phone
+    def test_iphone_only_adds_what_the_watch_missed(self):
+        phone = {"steps": [[500, 3000], [640, 1000], [650, 500], [900, 2000]], "km": [[640, 0.8], [650, 0.4], [900, 1.5]]}
+        day = lambda total, off=((600, 700),), seen=None: wear.mix({YDAY: [list(x) for x in off]}, {YDAY: phone}, None, {YDAY: seen or [[1440, total]]})[YDAY]
+        left_home = day(5000)                                              # the watch missed the 1,500 in the hole
+        self.assertEqual((left_home["add"], left_home.get("same")), ({"steps": 1500, "km": 1.2}, None))
+        in_the_bag = day(6500)                                             # the watch counted them too: its number stays
+        self.assertEqual((in_the_bag["add"], in_the_bag["same"]), ({"steps": 0, "km": 0}, 1500))
+        self.assertEqual(day(6300)["add"]["steps"], 0)                     # small differences between devices are not "missed"
+        self.assertEqual(day(5750)["add"], {"steps": 750, "km": 0.6})      # half of it in the bag
+        self.assertEqual(day(5000, off=())["add"]["steps"], 0)             # worn all day: never the phone
+        run_without_phone = day(9000, seen=[[600, 3000], [720, 3000], [1440, 9000]])
+        self.assertEqual(run_without_phone["add"]["steps"], 1500)          # syncs around the hole show it was missed
+
+    def test_phone_steps_after_the_last_sync_change_nothing(self):
+        phone = {YDAY: {"steps": [[640, 1000], [900, 4000]]}}              # synced at 12:00, bag at 10:40, a walk at 15:00
+        got = wear.mix({YDAY: [[600, 700]]}, phone, None, {YDAY: [[720, 1000]]})[YDAY]
+        self.assertEqual((got["add"]["steps"], got["same"]), (0, 1000))
+
+    def test_running_totals_are_remembered(self):
+        seen = wear.note({}, {YDAY: {"steps": 3000, "asof": f"{YDAY}T10:00"}})
+        seen = wear.note(seen, {YDAY: {"steps": 3000, "asof": f"{YDAY}T12:00"}})
+        seen = wear.note(seen, {YDAY: {"steps": 9000, "asof": f"{TODAY}T00:00"}})
+        self.assertEqual(seen, {YDAY: [[600, 3000], [720, 3000], [1440, 9000]]})
+        self.assertEqual(wear.note(seen, {YDAY: {"steps": 9000}}), seen)
+
+    def test_hours_and_old_answers(self):
+        hours = {"steps": [0] * 10 + [600] + [0] * 13}
+        self.assertEqual(wear.mix({YDAY: [[600, 630]]}, {YDAY: hours}, None, {YDAY: [[1440, 0]]})[YDAY]["add"], {"steps": 300})   # half an hour of it
         self.assertNotIn("add", wear.mix({YDAY: [[0, 90]]}, {})[YDAY])
-        minutes = {YDAY: {"steps": [[600, 700], [629, 50], [630, 90], [655, 110], [690, 40]]}}
-        by_minute = wear.mix({YDAY: [[630, 690]]}, minutes)
-        self.assertEqual(by_minute[YDAY]["add"], {"steps": 200})            # off 10:30-11:30: only those minutes
-        self.assertEqual(wear.mix({YDAY: [[630, 690]]}, {}, by_minute), by_minute)                 # cleared minutes keep the result
-        self.assertEqual(wear.mix({YDAY: []}, {}, by_minute), {YDAY: {"off": []}})
+        old = {YDAY: {"off": [[630, 690]], "add": {"steps": 200}}}
+        self.assertEqual(wear.mix({YDAY: [[630, 690]]}, {}, old), old)     # cleared minutes keep the result
+        self.assertEqual(wear.mix({YDAY: []}, {}, old), {YDAY: {"off": []}})
 
     def test_late_watch_sync_is_not_counted_twice(self):
         old, before = {"2026-12-20": [[718, 1440]], "2026-12-19": [[0, 60]]}, {"2026-12-20": {"steps": 4000}, "2026-12-19": {"steps": 7000}}

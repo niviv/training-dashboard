@@ -26,6 +26,8 @@ import intervals_sync  # noqa: E402
 import performance  # noqa: E402
 import planner  # noqa: E402
 import readiness  # noqa: E402
+import shoes  # noqa: E402
+import signs  # noqa: E402
 import wear  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -109,7 +111,7 @@ def load_store(site, password):
 
 
 def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=None, fetch_events=None,
-        fetch_athlete=None, post_workout=None):
+        fetch_athlete=None, post_workout=None, fetch_shoes=None):
     live = fetch is None  # real APIs (tests pass fakes and never reach the network)
     fetch = fetch or intervals_sync.fetch
     fetch_streams = fetch_streams or intervals_sync.fetch_streams
@@ -138,6 +140,7 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
                 g_days = max(g_days, KEEP_CURVES)
             got_g = fetch_garmin(g_days) if fetch_garmin else garmin_sync.fetch(g_days, intraday_days=max(garmin_sync.INTRADAY_DAYS, min(g_days, KEEP_CURVES)))
             data["off"] = wear.refresh(data.get("off", {}), got_g.get("off", {}), data.get("garmin", {}), got_g["days"])
+            data["seen"] = wear.note(data.get("seen", {}), got_g["days"])
             data["garmin"] = merge_well(data.get("garmin", {}), got_g["days"])
             data["intraday"] = keep_curves(merge_well(data.get("intraday", {}), got_g.get("intraday", {})), readiness.local_now(now).date())
             if "hr_day" not in got_g.get("errors", {}):
@@ -197,6 +200,16 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
         except intervals_sync.IntervalsError as e:
             print(f"Athlete settings not fetched: {e}")
 
+    # Shoes: which pairs there are; the kilometres are added up here
+    if status["sources"]["intervals"]["ok"] and (fetch_shoes or live):
+        try:
+            data["shoes"] = (fetch_shoes or intervals_sync.fetch_shoes)()
+        except intervals_sync.IntervalsError as e:
+            print(f"Shoes not fetched: {e}")
+    if data.get("shoes"):
+        runs = [(k, float(a["km"])) for k, a in ((k, dict(zip(intervals_sync.FIELDS, r.split("|")))) for k, r in data["acts"].items()) if a.get("sport") == "R" and a.get("km")]
+        data["shoes"] = shoes.with_km(data["shoes"], runs)
+
     # Streams for activities that do not have them yet (newest first, capped per run)
     missing = sorted((k for k in data["acts"] if k not in streams and data["ids"].get(k)), reverse=True)
     fetched = failed = 0
@@ -211,9 +224,10 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
         print(f"Streams: fetched {fetched}, failed {failed}, still missing {max(0, len(missing) - fetched)}")
 
     # Steps, distance, floors and calories: the watch while worn, the iPhone in the holes
-    data["mix"] = wear.mix(data["off"], data["apple_h"], data.get("mix"))
+    data["mix"] = wear.mix(data["off"], data["apple_h"], data.get("mix"), data.get("seen"))
     keep = (readiness.local_now(now).date() - timedelta(days=KEEP_MINUTES)).isoformat()
     data["apple_h"] = {d: v for d, v in data["apple_h"].items() if d >= keep}
+    data["seen"] = {d: v for d, v in data.get("seen", {}).items() if d >= keep}
     print(f"Watch wear known for {len(data['mix'])} days; iPhone with time of day for {len(data['apple_h'])} days")
 
     # Readiness for the last 60 days (as of 07:00 each day, so it only changes when its inputs do)
@@ -237,6 +251,9 @@ def run(days, site=SITE, fetch=None, fetch_streams=None, now=None, fetch_garmin=
     pr = data["perf"]["predict"] or {}
     print(f"Performance: {pr.get('n', 0)} runs in the predictor window, prediction {'yes' if pr.get('vdot') else 'not yet'}; "
           f"efficiency {'yes' if data['perf']['eff'] else 'not yet'}; drift {len(data['perf']['drift'])} runs")
+
+    data["signs"], data["rest"] = signs.unusual(data, today), signs.resting(data, today)
+    print("Unusual nights: checked")
 
     plan_today(data, today, local.hour, status, post_workout or (intervals_sync.post_workout if live else None))
 
@@ -270,6 +287,13 @@ def plan_today(data, today, hour, status, post_workout):
     r = data["readiness"].get(today)
     done = any(k[:10] == today for k in data["acts"])
     old = plans.get(today)
+    if data.get("rest"):
+        plans[today] = {"kind": "rest", "min": 0, "he": "מנוחה", "title": "Rest day", "text": "", "mode": True,
+                        "why": "מצב מנוחה פעיל, אז לא נשלחות הצעות לאימון."}
+        return
+    if old and old.get("mode"):                                   # rest mode was switched off today
+        del plans[today]
+        old = None
     moved = old and r and not done and not old.get("own") and abs(r["score"] - old.get("score", -99)) >= PLAN_MOVE and hour <= 18
     if r and (moved or (not old and ("sleep" in r["factors"] or hour >= 10))):
         p = planner.suggest(data, intervals_sync.FIELDS, today, r)

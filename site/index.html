@@ -185,6 +185,16 @@ details.tbl { margin-top: 4px; font-size: 12px; color: var(--ink3); } details.tb
 .list .ex { border-bottom: 1px solid var(--line); } .list .ex:last-child { border-bottom: 0; } .list .ex summary { padding: 14px 16px; } .list .ex .nm { flex: 1; font-weight: 650; min-width: 0; } .list .ex summary b { font-size: 19px; font-weight: 800; } .list .ex summary b small { font-size: 12px; color: var(--ink2); margin-inline-start: 3px; } .list .ex .exb { padding: 0 16px 14px; }
 .ex.in summary { font-size: 13px; font-weight: 700; color: var(--sleep); padding: 9px 0 2px; gap: 4px; } .exb p { font-size: 14px; line-height: 1.6; color: var(--ink2); margin-top: 8px; } .exb p:first-child { color: var(--ink); } .exb b { display: block; color: var(--ink); font-size: 13px; }
 
+/* shoes */
+.shoe { padding: 10px 0; } .shoe + .shoe { border-top: 1px solid var(--line); } .shoe .r { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; } .shoe .r > b { font-size: 16px; } .shoe .r span b { font-size: 18px; } .shoe .bar { height: 10px; border-radius: 5px; background: var(--raise); margin: 9px 0 7px; overflow: hidden; } .shoe .bar i { display: block; height: 100%; border-radius: 5px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; } .two .btn + .btn { margin-top: 0; } .lb { display: block; font-size: 13px; font-weight: 650; color: var(--ink2); margin-top: 12px; min-width: 0; } .lb .field { margin-top: 6px; color: var(--ink); min-width: 0; } .two .lb { margin-top: 4px; }
+/* morning log, week */
+.q { font-size: 16px; font-weight: 750; margin: 20px 0 9px; } .q:first-child { margin-top: 0; } .ask h3 { font-size: 17px; font-weight: 800; margin-bottom: 11px; }
+.pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; } .pick button { min-height: 50px; padding: 6px 4px; border-radius: 15px; background: var(--raise); color: var(--ink); font-weight: 650; font-size: 14px; line-height: 1.2; text-align: center; } .pick button[aria-checked="true"] { background: var(--ink); color: var(--bg); }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; } .tags .chip { background: var(--raise); color: var(--ink); min-height: 44px; } .tags .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.sw .tog { margin-inline-start: auto; flex: none; width: 52px; height: 32px; border-radius: 16px; background: var(--raise); position: relative; transition: background .2s; } .sw .tog::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); transition: inset-inline-start .2s; } .sw[aria-checked="true"] .tog { background: var(--good); } .sw[aria-checked="true"] .tog::after { inset-inline-start: 23px; background: #fff; }
+.wk { width: 100%; } .wk > span:first-child { flex: 1; text-align: start; } .wk .dl { font-size: 13px; font-weight: 650; color: var(--ink2); } .wk b { min-width: 62px; text-align: left; font-size: 18px; font-weight: 800; } .wk:disabled { opacity: 1; } .lead { font-size: 17px; font-weight: 650; line-height: 1.55; }
+
 /* ---------- full pages over the tabs ---------- */
 #page { position: fixed; inset: 0; background: var(--bg); overflow-y: auto; z-index: 20; padding: calc(var(--safe-t) + 8px) 16px calc(var(--safe-b) + 28px); animation: rise .22s ease; -webkit-overflow-scrolling: touch; } #page > div { max-width: 560px; margin: 0 auto; }
 .bar-t { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; } .bar-t h1 { font-size: 22px; font-weight: 850; letter-spacing: -.4px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -791,7 +801,7 @@ function offText(off) {
   const top = [...off].sort((x, y) => (y[1] - y[0]) - (x[1] - x[0])).slice(0, 3).sort((x, y) => x[0] - y[0]).map(([a, b]) => `\u2066${clock(a)}–${clock(b)}\u2069`);
   return "ב-" + top.join(", ") + (off.length > 3 ? " ועוד" : "");
 }
-/* One value from two devices: the watch while it was worn, the iPhone only while it was not (sync/wear.py finds when).
+/* One value from two devices: the watch first, the iPhone only for what the watch missed off the wrist (sync/wear.py).
    {v, src: "g"|"a"|"both", g, a, add, off, tag, why} */
 function fuse(day, m) {
   const [, gk, ak, fmt] = SHARED[m], g = S.garmin[day]?.[gk] ?? null, a = S.apple[day]?.[ak] ?? null, mix = S.data.mix?.[day], off = mix?.off, add = mix?.add?.[ak] ?? null;
@@ -801,7 +811,8 @@ function fuse(day, m) {
   if (g == null) return out(a, "a", "phone", "אין נתון מהשעון ביום הזה, אז המספר מהאייפון.");
   if (!off) return out(g, "g", "watch", "לא ידוע מתי השעון היה על היד ביום הזה, אז המספר מהשעון.");
   if (!off.length) return out(g, "g", "watch", "השעון היה על היד כל הזמן, אז המספר רק ממנו.");
-  if (add != null) return add > 0 ? out(g + add, "both", "mix", `השעון לא היה על היד ${offText(off)}. רק לזמן הזה נוספו ${n(fmt(add))} מהאייפון.${late}`)
+  if (add === 0 && mix.same) return out(g, "g", "watch", `השעון לא היה על היד ${offText(off)}, אבל המשיך לספור, כנראה בתיק. המספר נשאר שלו, ולא נוסף כלום מהאייפון.`);
+  if (add != null) return add > 0 ? out(g + add, "both", "mix", `השעון לא היה על היד ${offText(off)}. נוספו ${n(fmt(add))} שהשעון לא ספר, מהאייפון.${late}`)
     : out(g, "g", "watch", `השעון לא היה על היד ${offText(off)}${late ? "." + late : ", וגם האייפון לא מדד אז כלום."}`);
   if (a != null && a > g && sum(off.map(([x, y]) => y - x)) >= 1320) return out(a, "a", "phone", "השעון כמעט לא היה על היד ביום הזה, אז המספר מהאייפון.");
   return out(g, "g", "need", `השעון לא היה על היד ${offText(off)}. כדי להשלים את השעות האלה, האייפון צריך לשלוח נתונים לפי דקות.`);
@@ -812,6 +823,9 @@ function open(data, key, again) {
   S.acts = parseActs(data.acts || {}, data.ids || {});
   S.garmin = data.garmin || {}; S.apple = data.apple || {}; S.appleMeta = data.apple_meta || {};
   S.well = JSON.parse(JSON.stringify(data.well || {}));
+  for (const [d, m] of Object.entries(myLogs())) if (d >= addDays(today(), -2)) {     // logged on this device: counts before the next sync
+    S.well[d] = { ...S.well[d], ...m }; if (d === today()) S.data.rest = m.log.includes("rest") ? S.data.rest || d : null;
+  }
   for (const [d, g] of Object.entries(S.garmin)) {               // Garmin is the primary source for daily health
     const w = (S.well[d] = S.well[d] || {});
     for (const [gk, wk] of Object.entries({ rhr: "rhr", hrv: "hrv", sleep_h: "sleep", sleep_score: "ss" })) if (g[gk] != null) w[wk] = g[gk];
@@ -859,6 +873,9 @@ function route() {
   if (h === "send") return pageSend();
   if (h === "more") return pageMore();
   if (h === "phone") return pagePhone();
+  if (h === "shoes") return pageShoes();
+  if (h.startsWith("morning")) return pageMorning(Number(h.split("/")[1]) || 0);
+  if (h.startsWith("week")) return pageWeek(h.split("/")[1]);
   $("page").classList.add("hidden"); document.body.style.overflow = "";
   const next = TABS.includes(h) ? h : "home", same = next === S.tab && $("app").innerHTML;
   S.tab = next;
@@ -891,6 +908,8 @@ function bind(root) {
   on("[data-more]", () => { S.weeks += 12; render(true); });
   on("[data-refresh]", () => doRefresh());
   on("[data-phone]", () => runShortcut());
+  on("[data-restoff]", async el => { el.disabled = true; const w = S.well[today()] || {};
+    try { await saveLog(today(), { fat: w.fat, sore: w.sore, log: (w.log || []).filter(t => t !== "rest" && t !== "sick") }); toast("מצב המנוחה כבוי. ההצעות יחזרו בסנכרון הבא"); } catch (e) { el.disabled = false; e.need ? location.hash = "#/morning" : toast(e.msg || "לא נשמר. כדאי לנסות שוב."); } });
 }
 function toast(text, label, fn, ms = 5000) {
   $("toast")?.remove(); const t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status");
@@ -1157,17 +1176,17 @@ function viewHome() {
   const t = today(), d = S.day && S.day <= t ? S.day : t, isT = d === t, g = S.garmin[d] || {}, w = S.well[d] || {}, cur = S.data.intraday?.[d] || {};
   const steps = fuse(d, "steps"), km = fuse(d, "km"), fl = fuse(d, "floors"), goal = stepGoal(d), kg = kcalGoal(), im = week7(d, "im"), ig = lastGoal("im_goal") || 150;
   const sub = [isT ? fmtDay(fromKey(d)) : fromKey(d).toLocaleDateString("he-IL", { day: "numeric", month: "long" }), isT && g.asof && g.asof.slice(0, 10) === d ? `השעון עד ${g.asof.slice(11)}` : ""].filter(Boolean).join(" · ");
-  let h = header(isT ? "היום" : fromKey(d).toLocaleDateString("he-IL", { weekday: "long" }), sub) + dayStrip(d);
+  let h = header(isT ? "היום" : fromKey(d).toLocaleDateString("he-IL", { weekday: "long" }), sub) + dayStrip(d) + morningHTML(d);
 
-  h += `<div class="card track">${lanesSVG([[(steps?.v || 0) / goal, "var(--steps)"], [(w.kcal_act || 0) / kg, "var(--kcal)"], [im / ig, "var(--im)"]], steps ? nf(steps.v) : "–", `צעדים מתוך ${nf(goal)}`)}
+  h += `<div class="card track">${lanesSVG([[(steps?.v || 0) / goal, "var(--steps)"], [(w.kcal_act || 0) / kg, "var(--kcal)"], [im / ig, "var(--im)"]], steps ? nf(steps.v) : "–", S.data.rest && isT ? "צעדים" : `צעדים מתוך ${nf(goal)}`)}
     <div class="legend3">
-      <button data-go="m/steps/7"><span class="k"><i style="background:var(--steps)"></i>צעדים</span><b class="num">${Math.round((steps?.v || 0) / goal * 100)}%</b>${steps ? srcTag(steps) : '<span class="g">אין נתון</span>'}</button>
+      <button data-go="m/steps/7"><span class="k"><i style="background:var(--steps)"></i>צעדים</span><b class="num">${S.data.rest && isT ? nf(steps?.v || 0) : Math.round((steps?.v || 0) / goal * 100) + "%"}</b>${steps ? srcTag(steps) : '<span class="g">אין נתון</span>'}</button>
       <button data-go="m/kcal/7"><span class="k"><i style="background:var(--kcal)"></i>קל׳ פעילות</span><b class="num">${w.kcal_act != null ? nf(w.kcal_act) : "–"}</b><span class="g">${g.kcal != null ? `מתוך ${n(nf(w.kcal))}` : `יום רגיל: ${n(nf(kg))}`}</span></button>
       <button data-go="m/im/7"><span class="k"><i style="background:var(--im)"></i>דק׳ עצימות</span><b class="num">${nf(im)}</b><span class="g">7 ימים, יעד ${n(ig)}</span></button></div></div>`;
   S.after.push(() => requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll(".lane.v").forEach(p => { p.style.strokeDasharray = `${p.dataset.q} 1000`; }))));
 
   const r = (S.data.readiness || {})[d];
-  if (r) h += `<button class="card rstrip" data-go="ready"><span class="sc num" style="color:${BANDS[r.band][1]}">${r.score}</span><span><span class="t">מוכנות ${BANDS[r.band][0]}</span><span class="s" style="display:block">${advice(r.band)}</span></span><span class="go">${ic("go")}</span></button>`;
+  if (r) h += `<button class="card rstrip" data-go="ready"><span class="sc num" style="color:${BANDS[r.band][1]}">${r.score}</span><span><span class="t">מוכנות ${BANDS[r.band][0]}</span><span class="s" style="display:block">${adviceOn(d, r.band)}</span></span><span class="go">${ic("go")}</span></button>`;
   if (!S.garmin[d]) h += `<div class="notice">${ic("watch")}<div><b>אין נתונים מהשעון ${isT ? "היום" : "ביום הזה"}</b><span class="mut">${isT ? "פותחים את Garmin Connect בטלפון כדי שהשעון יסתנכרן. הנתונים יופיעו כאן בסנכרון הבא." : "השעון לא סונכרן או לא היה על היד."}</span></div></div>`;
 
   if (g.kcal != null) h += `<button class="card" data-go="m/kcal/7">${kcalHTML(d)}</button>`;
@@ -1197,7 +1216,7 @@ function viewHome() {
   if (halves.length) h += `<div class="halves">${halves.join("")}</div>`;
 
   const wk = Array.from({ length: 7 }, (_, i) => addDays(d, i - 6)), avg = median(wk.map(x => S.well[x]?.steps).filter(x => x != null));
-  h += `<div class="sec"><h2>צעדים בשבוע</h2><span>${avg ? `ביום טיפוסי ${n(nf(avg))}` : ""}</span></div>` + chartCard("cWk", "", "", (el, head) => barChart(el, wk.map(x => ({ x: fromKey(x), y: S.well[x]?.steps ?? null })), { name: "צעדים", color: "var(--steps)", goal, fmt: nf, head, xlab: x => x.toLocaleDateString("he-IL", { weekday: "narrow" }), when: x => x.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "numeric" }) }), "", "m/steps/7");
+  h += `<div class="sec"><h2>צעדים בשבוע</h2><button data-go="week">סיכום השבוע</button></div>` + chartCard("cWk", "", "", (el, head) => barChart(el, wk.map(x => ({ x: fromKey(x), y: S.well[x]?.steps ?? null })), { name: "צעדים", color: "var(--steps)", goal, fmt: nf, head, xlab: x => x.toLocaleDateString("he-IL", { weekday: "narrow" }), when: x => x.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "numeric" }) }), "", "m/steps/7");
   return h + `<div class="sec"><h2>שעון ואייפון</h2><button data-go="phone">איך זה עובד</button></div>` + crossHTML(d);
 }
 const ST = { watch: ["מהשעון", "var(--good)"], mix: ["הושלם מהאייפון", "var(--im)"], phone: ["מהאייפון", "var(--im)"], need: ["חסרות שעות", "var(--warn)"] };
@@ -1207,7 +1226,7 @@ function wearHTML(d) {
   const asof = S.garmin[d]?.asof, end = d === today() && asof?.slice(0, 10) === d ? +asof.slice(11, 13) * 60 + +asof.slice(14, 16) : d === today() ? (off.length ? off[off.length - 1][1] : 1440) : 1440, lost = sum(off.map(([a, b]) => b - a));
   const seg = (a, b, c) => `<i style="left:${a / 14.4}%;width:${Math.max(.6, (b - a) / 14.4)}%;background:${c}"></i>`;
   return `<div class="x"><div class="top"><span>השעון על היד</span><b class="num">${hhmm(end - lost)}<small> שע׳</small></b></div><div class="wear" role="img" aria-label="${lost ? "לא על היד " + offText(off) : "כל הזמן"}">${seg(0, end, "var(--steps)")}${off.map(([a, b]) => seg(a, b, "var(--im)")).join("")}</div>
-    <div class="wearx num"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div><div class="keys"><span><i style="background:var(--steps)"></i>שעון</span><span><i style="background:var(--im)"></i>לא על היד, האייפון משלים</span></div></div>`;
+    <div class="wearx num"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div><div class="keys"><span><i style="background:var(--steps)"></i>שעון</span><span><i style="background:var(--im)"></i>לא על היד</span></div></div>`;
 }
 function crossHTML(d) {
   const rows = Object.entries(SHARED).map(([m, [name, , , fmt]]) => {
@@ -1333,6 +1352,147 @@ function pageChart(key, range) {
   openRange(CHARTS[key][0], range, list, () => CHARTS[key][1]("mx", range, ""), r => pageChart(key, r));
 }
 
+/* ================= the morning log ================= */
+/* Saved to the day's wellness in Intervals: energy and muscles in its own fields, the rest as one line in the
+   comments ("#log alc pain:knee"), which sync/signs.py reads back. Other comments of the day are kept. */
+const LOG_Y = { alc: "אלכוהול", caf: "קפה אחרי 15:00", late: "ארוחה מאוחרת", tense: "יום לחוץ" };
+const PAIN = { foot: "כף רגל", ankle: "קרסול", shin: "שוק קדמית", calf: "תאומים", knee: "ברך", thigh: "ירך", hip: "אגן", back: "גב", other: "אחר" };
+const myLogs = () => { try { return JSON.parse(pref.get("mylog", "{}")) || {}; } catch { return {}; } };
+async function saveLog(d, v) {
+  let cur = {}; try { cur = await iv("/wellness/" + d) || {}; } catch (e) { if (e.status !== 404) throw e; }
+  const rest = String(cur.comments || "").split("\n").filter(l => !l.trim().startsWith("#log"));
+  const body = { id: d, comments: [...rest, ["#log", ...v.log].join(" ")].join("\n").trim() };
+  if (v.fat) body.fatigue = v.fat; if (v.sore) body.soreness = v.sore;
+  await iv("/wellness/" + d, "PUT", body);
+  const all = Object.fromEntries(Object.entries(myLogs()).filter(([k]) => k >= addDays(today(), -2))); all[d] = { log: v.log, ...(v.fat ? { fat: v.fat } : {}), ...(v.sore ? { sore: v.sore } : {}) }; pref.set("mylog", JSON.stringify(all));
+  const p = S.data.plan?.[d];                                    // rest mode: take today's suggestion off the calendar and the watch
+  if (v.log.includes("rest") && p?.event && p.posted && !p.own) { await iv("/events/" + p.event, "DELETE").catch(() => null); delete S.data.plan[d]; }
+  open(S.data, S.key, true);
+}
+function pageMorning(feel) {
+  const d = today(), w = S.well[d] || {}, L = { fat: feel || w.fat || 0, sore: w.sore || 0, tags: new Set(w.log || (S.data.rest ? ["rest"] : [])) };
+  const seg = (k, opts) => `<div class="pick" data-pick="${k}" role="radiogroup">${opts.map((t, i) => `<button role="radio" data-v="${i + 1}" aria-checked="${L[k] === i + 1}">${t}</button>`).join("")}</div>`;
+  const chips = o => `<div class="tags">${Object.entries(o).map(([k, t]) => `<button class="chip" data-tag="${k}" aria-pressed="${L.tags.has(k)}">${t}</button>`).join("")}</div>`;
+  const pains = Object.fromEntries(Object.entries(PAIN).map(([k, t]) => ["pain:" + k, t])), hurt = [...L.tags].some(t => t.startsWith("pain:"));
+  page("יומן בוקר", `<div class="card" style="margin-top:0"><h3 class="q">כמה אנרגיה יש הבוקר?</h3>${seg("fat", ["מלא", "טוב", "נמוך", "ריק"])}<h3 class="q">איך השרירים?</h3>${seg("sore", ["חופשיים", "קצת תפוסים", "כואבים", "מאוד כואבים"])}
+      <h3 class="q">מה היה אתמול?</h3>${chips(LOG_Y)}<h3 class="q">משהו מפריע?</h3><div class="tags"><button class="chip" data-tag="sick" aria-pressed="${L.tags.has("sick")}">סימני מחלה</button><button class="chip" id="painT" aria-pressed="${hurt}" aria-expanded="${hurt}">כאב במקום מסוים</button></div><div id="painL" class="${hurt ? "" : "hidden"}" style="margin-top:8px">${chips(pains)}</div></div>
+    <button class="card rstrip sw" id="restB" role="switch" aria-checked="${L.tags.has("rest")}"><span><span class="t">מצב מנוחה</span><span class="s" style="display:block">בלי הצעות לאימון ובלי יעדים, עד שמכבים</span></span><span class="tog"></span></button>
+    <div id="mGo" style="margin-top:14px">${S.hasIv ? '<button class="btn" id="mSave">שמירה</button>' : connectHTML()}</div><div id="mErr"></div>${insightHTML()}`);
+  const root = $("page"), paint = () => { root.querySelectorAll("[data-tag]").forEach(b => b.setAttribute("aria-pressed", L.tags.has(b.dataset.tag))); $("restB").setAttribute("aria-checked", L.tags.has("rest")); };
+  root.querySelectorAll("[data-pick]").forEach(g => g.addEventListener("click", ev => { const b = ev.target.closest("button"); if (!b) return; const k = g.dataset.pick; L[k] = L[k] === +b.dataset.v ? 0 : +b.dataset.v; g.querySelectorAll("button").forEach(x => x.setAttribute("aria-checked", L[k] === +x.dataset.v)); }));
+  root.querySelectorAll("[data-tag]").forEach(b => b.addEventListener("click", () => { const t = b.dataset.tag, on = !L.tags.has(t); L.tags[on ? "add" : "delete"](t); if (t === "sick" && on) L.tags.add("rest"); paint(); }));
+  $("painT").addEventListener("click", () => { const on = $("painL").classList.toggle("hidden"); $("painT").setAttribute("aria-pressed", !on); $("painT").setAttribute("aria-expanded", !on); if (on) [...L.tags].filter(t => t.startsWith("pain:")).forEach(t => L.tags.delete(t)); paint(); });
+  $("restB").addEventListener("click", () => { L.tags[L.tags.has("rest") ? "delete" : "add"]("rest"); paint(); });
+  bindConnect(() => pageMorning(L.fat));
+  $("mSave")?.addEventListener("click", async () => {
+    const b = $("mSave"); b.disabled = true; b.textContent = "שומר…";
+    try { await saveLog(d, { fat: L.fat, sore: L.sore, log: [...L.tags] }); toast("נשמר"); location.hash = "#/" + S.tab; }
+    catch (e) { if (e.need) { S.hasIv = false; return pageMorning(L.fat); } b.disabled = false; b.textContent = "שמירה"; $("mErr").innerHTML = `<div class="warnl" role="alert">${esc(e.msg || "השמירה נכשלה. כדאי לנסות שוב.")}</div>`; }
+  });
+}
+/* Nights after something was logged, next to the logged nights without it. A link, not a proof. */
+function insightHTML() {
+  const days = S.days.filter(d => S.well[d].log), MIN = 4, avg = (l, k) => { const v = l.map(d => S.well[d][k]).filter(x => x != null); return v.length >= MIN ? sum(v) / v.length : null; };
+  const rows = Object.entries(LOG_Y).map(([t, name]) => {
+    const on = days.filter(d => S.well[d].log.includes(t)), off = days.filter(d => !S.well[d].log.includes(t)); if (on.length < MIN || off.length < MIN) return "";
+    const line = [["HRV", "hrv", 1], ["דופק במנוחה", "rhr", 1], ["ציון שינה", "ss", 1]].map(([l, k]) => { const a = avg(on, k), b = avg(off, k); return a != null && b != null ? `${l} ${n(Math.round(a))}${Math.round(a) === Math.round(b) ? ", בלי הבדל" : ` במקום ${n(Math.round(b))}`}` : ""; }).filter(Boolean).join(" · ");
+    return line ? `<div class="x"><div class="top"><span>${name}</span><span class="small mut">${on.length} לילות</span></div><div class="why">${line}</div></div>` : "";
+  }).join("");
+  return `<div class="sec"><h2>מה קשור לשינה שלך</h2></div><div class="card" style="margin-top:0">${rows ? rows + '<div class="tiny mut" style="margin-top:10px">ממוצע בלילות אחרי, מול שאר הלילות שביומן. זה קשר ולא הוכחה לסיבה.</div>'
+    : `<p class="small mut" style="line-height:1.6">ההשוואה תופיע אחרי ${MIN} לילות עם אותו דבר ו-${MIN} בלעדיו. ${days.length ? `ביומן יש עד עכשיו ${days.length === 1 ? "בוקר אחד" : days.length + " בקרים"}.` : ""}</p>`}</div>`;
+}
+/* On the home page: rest mode, several unusual nights, or the morning question. One at a time. */
+function morningHTML(d) {
+  if (d !== today()) return ""; const w = S.well[d] || {};
+  if (S.data.rest) return `<div class="notice">${ic("moon")}<div><b>מצב מנוחה</b><span class="mut">פעיל מ-${n(fmtDM(fromKey(S.data.rest)))}. אין הצעות לאימון, והיעדים בהמתנה.</span><br><button data-restoff>חזרה לשגרה</button></div></div>`;
+  const ask = !w.log && new Date().getHours() >= 4 && new Date().getHours() < 14 ? `<div class="card ask"><h3>כמה אנרגיה יש הבוקר?</h3><div class="pick">${["מלא", "טוב", "נמוך", "ריק"].map((t, i) => `<button data-go="morning/${i + 1}">${t}</button>`).join("")}</div></div>` : "";
+  return signsHTML() + ask;
+}
+function signsHTML() {
+  const x = S.data.signs; if (!x || S.data.rest) return ""; const nm = { rhr: "דופק במנוחה", hrv: "HRV", resp: "נשימות בשינה" };
+  return `<div class="notice">${ic("warn")}<div><b>${x.nights === 2 ? "שני" : x.nights} לילות לא רגילים ברצף</b><span class="mut">${Object.entries(x.off).map(([k, [v, b]]) => `${nm[k]} ${n(v)}, בדרך כלל ${n(b)}`).join(" · ")}. זה קורה אחרי עומס, לילה קצר או אלכוהול, ולפעמים לפני מחלה. כדאי יום קל, ולפי ההרגשה.</span><br><button data-go="morning">לעדכן ביומן</button></div></div>`;
+}
+
+/* ================= shoes ================= */
+/* A pair is gear in Intervals, with our settings as one line in its notes (sync/shoes.py). A run belongs to the pair
+   that lists it; otherwise to the newest pair in use on that day. */
+function shoeOf(key, list = S.data.shoes || []) {
+  const day = key.slice(0, 10), k = key.slice(0, 16);
+  return list.find(s => s.add?.includes(k)) || list.filter(s => s.from <= day && !(s.end && s.end < day)).sort((a, b) => b.from.localeCompare(a.from))[0] || null;
+}
+const shoeRuns = id => S.acts.filter(a => a.sport === "R" && a.km && shoeOf(a.key)?.id === id);
+const shoeKm = s => s.km0 + sum(shoeRuns(s.id).map(a => a.km));
+const readShoes = gear => (gear || []).filter(g => g.type === "Shoes").map(g => { try { const l = String(g.notes || "").split("\n").find(x => x.startsWith("#shoe ")); const v = l && JSON.parse(l.slice(6)); return v && { id: String(g.id), name: g.name || "", km0: 0, max: 700, add: [], ...v }; } catch { return null; } }).filter(Boolean);
+async function saveShoe(s) {
+  const { id, name, km, runs, ...v } = s, old = id ? (await iv("/gear") || []).find(g => String(g.id) === id) : {}; if (!old) throw { msg: "הזוג הזה לא נמצא ב-Intervals." };
+  const notes = [...String(old.notes || "").split("\n").filter(l => l.trim() && !l.startsWith("#shoe ")), "#shoe " + JSON.stringify(v)].join("\n");
+  await iv("/gear" + (id ? "/" + id : ""), id ? "PUT" : "POST", { ...old, type: "Shoes", name, notes, purchased: old.purchased || v.from, ...(v.end ? { retired: v.end } : {}) });
+  await loadShoes();
+}
+async function loadShoes() { S.data.shoes = readShoes(await iv("/gear")); S.shoesAt = Date.now(); }
+function shoeRow(s) {
+  const km = shoeKm(s), left = s.max - km, c = s.end ? "var(--ink3)" : left <= 0 ? "var(--bad)" : km >= .9 * s.max ? "var(--warn)" : "var(--steps)";
+  return `<div class="shoe"><div class="r"><b>${esc(s.name)}</b><span><b class="num">${nf(km)}</b> מתוך ${n(nf(s.max))} ק״מ</span></div><div class="bar"><i style="width:${Math.min(100, km / s.max * 100)}%;background:${c}"></i></div><div class="small mut">${s.end ? `הוצאו משימוש ב-${n(fmtDM(fromKey(s.end)))}` : left > 0 ? `עוד ${n(nf(left))} ק״מ ליעד` : "עברו את היעד. כדאי לבדוק את הסוליה"} · ${shoeRuns(s.id).length} ריצות</div></div>`;
+}
+function shoesHTML() {
+  const on = (S.data.shoes || []).filter(s => !s.end);
+  return `<div class="sec"><h2>נעליים</h2><button data-go="shoes">${on.length ? "ניהול" : "הוספה"}</button></div>` + (on.length ? `<button class="card" style="margin-top:0" data-go="shoes">${on.map(shoeRow).join("")}</button>` : '<div class="card small mut" style="margin-top:0">מוסיפים זוג פעם אחת, וכל ריצה נספרת לו לבד.</div>');
+}
+function pageShoes(edit) {
+  const list = S.data.shoes || [], cur = list.find(s => s.id === edit), form = edit != null || !list.length, v = cur || { name: "", km0: "", from: today(), max: 700 };
+  page("נעליים", `${list.map(s => `<div class="card">${shoeRow(s)}${s.end ? "" : `<div class="two"><button class="btn quiet" data-edit="${esc(s.id)}">עריכה</button><button class="btn quiet" data-end="${esc(s.id)}">הוצאה משימוש</button></div>`}</div>`).join("")}
+    ${!S.hasIv ? `<div style="margin-top:14px">${connectHTML()}</div>` : form ? `<div class="sec"><h2>${cur ? "עריכה" : "זוג חדש"}</h2></div><div class="card" style="margin-top:0"><label class="lb">שם<input class="field" id="shN" maxlength="40" value="${esc(v.name)}" placeholder="למשל Pegasus 41"></label>
+      <div class="two"><label class="lb">ק״מ שכבר רצו<input class="field ltr" id="shK" type="number" inputmode="decimal" min="0" max="3000" value="${esc(v.km0)}" placeholder="0"></label><label class="lb">להזכיר ב-<input class="field ltr" id="shM" type="number" inputmode="numeric" min="50" max="3000" value="${esc(v.max)}"></label></div>
+      <label class="lb">בשימוש מתאריך<input class="field ltr" id="shF" type="date" max="${today()}" value="${esc(v.from)}"></label><p class="tiny mut" style="margin-top:10px;line-height:1.5">ריצות מהתאריך הזה נספרות לבד, ולכן ב"ק״מ שכבר רצו" כותבים רק את מה שהיה לפניו. היעד הוא תזכורת שבוחרים לבד, לא גבול בטיחות.</p><button class="btn" id="shGo" style="margin-top:14px">שמירה</button><div id="shE"></div></div>`
+      : '<button class="btn quiet" id="shNew" style="margin-top:14px">הוספת זוג</button>'}`, "log");
+  const fail = (b, e, t) => { b.disabled = false; b.textContent = t; if (e.need) { S.hasIv = false; return pageShoes(edit); } toast(e.msg || "לא נשמר. כדאי לנסות שוב."); };
+  bindConnect(() => pageShoes(edit));
+  $("shNew")?.addEventListener("click", () => { pageShoes(""); $("shN").focus(); });
+  $("page").querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => { pageShoes(b.dataset.edit); $("shN").scrollIntoView({ block: "center" }); }));
+  $("page").querySelectorAll("[data-end]").forEach(b => b.addEventListener("click", async () => {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "בטוח? נגיעה נוספת"; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = "הוצאה משימוש"; } }, 4000); return; }
+    b.disabled = true; try { await saveShoe({ ...list.find(s => s.id === b.dataset.end), end: today() }); pageShoes(); } catch (e) { fail(b, e, "הוצאה משימוש"); }
+  }));
+  $("shGo")?.addEventListener("click", async () => {
+    const b = $("shGo"), name = $("shN").value.trim(), from = $("shF").value; if (!name) return $("shN").focus(); if (!/^\d{4}-\d\d-\d\d$/.test(from)) return $("shF").focus();
+    b.disabled = true; b.textContent = "שומר…";
+    try { await saveShoe({ ...(cur || { add: [] }), name, from, km0: Math.max(0, +$("shK").value || 0), max: Math.max(50, +$("shM").value || 700) }); toast("נשמר"); pageShoes(); } catch (e) { fail(b, e, "שמירה"); }
+  });
+  if (S.hasIv && edit == null && Date.now() - (S.shoesAt || 0) > 60000) loadShoes().then(() => { if (location.hash === "#/shoes" && !$("shN")?.value) pageShoes(); }).catch(() => {});
+}
+/* In a run's page: which pair, and a tap to change it. */
+function shoePick(a) {
+  const list = (S.data.shoes || []).filter(s => s.from <= a.key.slice(0, 10) || s.add?.includes(a.key.slice(0, 16))), cur = shoeOf(a.key); if (a.sport !== "R" || !cur) return "";
+  return `<div class="sec"><h2>נעליים</h2></div><div class="tags" id="shPick">${list.map(s => `<button class="chip" data-shoe="${esc(s.id)}" aria-pressed="${s.id === cur.id}">${esc(s.name)}</button>`).join("")}</div>`;
+}
+async function moveRun(key, id) {
+  const k = key.slice(0, 16), was = (S.data.shoes || []).find(s => s.add?.includes(k));
+  if (was) await saveShoe({ ...was, add: was.add.filter(x => x !== k) });
+  if (shoeOf(key)?.id !== id) { const s = S.data.shoes.find(x => x.id === id); await saveShoe({ ...s, add: [...(s.add || []), k] }); }
+}
+
+/* ================= the week ================= */
+function pageWeek(start) {
+  const thisW = dayKey(weekStart(new Date())), s = /^\d{4}-\d\d-\d\d$/.test(start || "") ? start : addDays(thisW, -7), p = addDays(s, -7), first = S.days[0];
+  const ds = k => Array.from({ length: 7 }, (_, i) => addDays(k, i)), avg = (k, f) => { const v = ds(k).filter(d => d < today() || f !== "steps").map(d => S.well[d]?.[f]).filter(x => x != null); return v.length >= 3 ? sum(v) / v.length : null; };
+  const W1 = k => { const a = fromKey(k), b = fromKey(addDays(k, 7)), l = S.acts.filter(x => x.date >= new Date(k + "T00:00") && x.date < new Date(addDays(k, 7) + "T00:00")); return { n: l.length, km: sum(l.filter(x => x.sport === "R").map(x => x.km || 0)), min: sum(l.map(x => x.min || 0)), load: sum(l.map(x => x.load || 0)) }; };
+  const a = W1(s), b = W1(p), part = s === thisW;
+  /* good: 1 = more is better, -1 = less is better, 0 = neither */
+  const row = (name, x, y, fmt, least, good, go) => { if (x == null) return ""; const df = y == null || part ? null : x - y, moved = df != null && Math.abs(df) >= least;
+    return `<button class="set wk" ${go ? `data-go="${go}"` : "disabled"}><span>${name}</span><span class="dl" ${moved && good ? `style="color:${df * good > 0 ? "var(--good)" : "var(--warn)"}"` : ""}>${moved ? n((df > 0 ? "+" : "−") + fmt(Math.abs(df))) : df != null ? "כמו קודם" : ""}</span><b class="num">${fmt(x)}</b></button>`; };
+  const hrs = v => hhmm(v * 60), int = v => String(Math.round(v)), sleep = [avg(s, "sleep"), avg(p, "sleep")], hrv = [avg(s, "hrv"), avg(p, "hrv")], rhr = [avg(s, "rhr"), avg(p, "rhr")];
+  const say = part ? ["השבוע עוד נמשך, אז אין השוואה."] : [
+    a.n ? `${a.n === 1 ? "אימון אחד" : a.n + " אימונים"}${a.km ? `, ${n(a.km.toFixed(1))} ק״מ ריצה` : ""}.` : "שבוע בלי אימונים.",
+    sleep[0] != null && sleep[1] != null && Math.abs(sleep[0] - sleep[1]) >= .25 ? `ישנת ${n(hhmm(Math.abs(sleep[0] - sleep[1]) * 60))} ${sleep[0] > sleep[1] ? "יותר" : "פחות"} בלילה מהשבוע הקודם.` : sleep[0] != null ? "השינה הייתה כמו בשבוע הקודם." : ""];
+  page("השבוע שלך", `${pager(part ? "השבוע" : s === addDays(thisW, -7) ? "שבוע שעבר" : "שבוע", `${fmtDM(fromKey(s))}–${fmtDM(fromKey(addDays(s, 6)))}`, first && s > first, s < thisW, "out")}
+    <div class="card" style="margin-top:0"><p class="lead">${say.filter(Boolean).join(" ")}</p></div>
+    <div class="sec"><h2>התאוששות</h2><span>${part ? "" : "מול השבוע הקודם"}</span></div><div class="list">${row("שינה בלילה", ...sleep, hrs, 1 / 6, 1, "m/sleep/7")}${row("HRV", ...hrv, int, 2, 1, "m/hrv/30")}${row("דופק במנוחה", ...rhr, int, 1, -1, "m/rhr/30")}${row("מוכנות", avg(s, "ready"), avg(p, "ready"), int, 3, 1, "m/ready/30")}</div>
+    <div class="sec"><h2>תנועה</h2></div><div class="list">${row("ק״מ ריצה", a.km, b.km, v => v.toFixed(1), .5, 0, "log")}${row("זמן אימונים", a.min, b.min, v => hhmm(v), 10, 0, "log")}${row("עומס", a.load, b.load, int, 10, 0, "trends")}${row("צעדים ביום", avg(s, "steps"), avg(p, "steps"), nf, 300, 0, "m/steps/7")}</div>
+    <div class="card"><div class="ch-h"><div><h3>שינה לפי לילות</h3></div></div><div class="chart" id="wkS"></div></div>`);
+  barChart($("wkS"), ds(s).map(d => ({ x: fromKey(d), y: S.well[d]?.sleep ?? null })), { name: "שינה", color: "var(--sleep)", goal: METRICS.sleep.goal(), fmt: hrs, yfmt: v => v, xlab: x => x.toLocaleDateString("he-IL", { weekday: "narrow" }) });
+  $("page").querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => { location.hash = "#/week/" + addDays(s, 7 * b.dataset.step); }));
+}
+
 /* ================= sleep in detail ================= */
 /* What each number means. {what, why, range, low (what makes it worse and what helps), trust} */
 const SLEEP_INFO = {
@@ -1422,6 +1582,8 @@ const CHECKIN = { sore: ["כאב שרירים", ["נמוך", "בינוני", "ג
   mood: ["מצב רוח", ["מצוין", "טוב", "סביר", "עצבני"]], motiv: ["מוטיבציה", ["גבוהה מאוד", "גבוהה", "בינונית", "נמוכה"]], stress: ["סטרס", ["נמוך", "בינוני", "גבוה", "קיצוני"]] };
 const bandOf = v => v >= 95 ? "prime" : v >= 75 ? "high" : v >= 50 ? "moderate" : v >= 25 ? "low" : "poor";
 const advice = b => ({ prime: "יום לאימון קשה או למרוץ", high: "יום טוב לאינטרוולים או טמפו", moderate: "אימון רגיל, בלי להוסיף עצימות", low: "עדיף אימון קל", poor: "יום מנוחה" }[b] || "");
+/* A good score does not overrule rest mode or several unusual nights. */
+const adviceOn = (d, b) => d !== today() ? advice(b) : S.data.rest ? "מצב מנוחה פעיל" : S.data.signs && ["prime", "high"].includes(b) ? "הציון גבוה, אבל הלילות האחרונים חריגים. כדאי יום קל" : advice(b);
 function lastReady() { const r = S.data.readiness || {}; const d = Object.keys(r).filter(x => x <= today()).sort().pop(); return d ? { day: d, ...r[d] } : null; }
 function factorText(k, f) {
   const H = h => hhmm(h * 60);
@@ -1447,8 +1609,8 @@ function viewReady() {
   const [bn, bc] = BANDS[r.band], lim = FACTORS.find(f => f[0] === r.limiter), R = S.data.readiness, isT = r.day === today();
   const worst = r.factors[r.limiter]?.v;
   let h = header("מוכנות", isT ? "נכון להבוקר" : `עדכון אחרון: ${fmtDay(fromKey(r.day))}`) + `<div class="card gauge">${gaugeSVG(r.score, bc)}
-    <div class="c"><b class="num">${r.score}</b><div style="color:${bc}">${bn}</div></div><p>${advice(r.band)}.</p>${lim && worst < 75 ? `<div class="lim">מה שמוריד את הציון: ${lim[1]}</div>` : ""}</div>`;
-  h += planCard();
+    <div class="c"><b class="num">${r.score}</b><div style="color:${bc}">${bn}</div></div><p>${adviceOn(r.day, r.band)}.</p>${lim && worst < 75 ? `<div class="lim">מה שמוריד את הציון: ${lim[1]}</div>` : ""}</div>`;
+  h += signsHTML() + planCard();
   const tone = v => v >= 75 ? "var(--good)" : v >= 50 ? "var(--kcal)" : "var(--z4)";
   h += `<div class="sec"><h2>ממה הציון בנוי</h2><span>נגיעה לפירוט</span></div><div class="card" style="padding-block:4px">${FACTORS.filter(([k]) => r.factors[k]).map(([k, name, w]) => {
     const f = r.factors[k], op = S.fac === k;
@@ -1467,7 +1629,7 @@ function loadCard(f) {
 }
 function feelHTML(r, isT) {
   const cmp = S.data.feel_cmp; let out = "";
-  if (isT && !r.factors.feel) out += `<div class="notice">${ic("user")}<div><b>איך אתה מרגיש הבוקר?</b><span class="mut">אפשר לסמן כאב שרירים, עייפות ומצב רוח באפליקציית Intervals, בכרטיס Wellness של היום. הציון יתעדכן בסנכרון הבא.</span></div></div>`;
+  if (isT) out += `<button class="card rstrip" data-go="morning">${ic("user")}<span><span class="t">יומן בוקר</span><span class="s" style="display:block">${S.well[today()]?.log ? "נרשם. אפשר לעדכן" : "10 שניות: אנרגיה, שרירים ומה היה אתמול"}</span></span><span class="go">${ic("go")}</span></button>`;
   if (cmp && cmp.r != null) out += `<div class="notice${cmp.r >= 0.3 ? " fine" : ""}">${ic("okc")}<div><b>${cmp.r >= 0.6 ? "הציון מתאים להרגשה שלך" : cmp.r >= 0.3 ? "הציון מתאים חלקית להרגשה שלך" : "הציון עוד לא מתאים להרגשה שלך"}</b><span class="mut">לפי ${cmp.n} בקרים, מתאם ${n(cmp.r.toFixed(2))}.${Math.abs(cmp.diff) >= 5 ? ` בממוצע אתה מרגיש ${cmp.diff > 0 ? "טוב יותר" : "פחות טוב"} ב-${Math.abs(cmp.diff)} נקודות.` : ""}</span></div></div>`;
   return out;
 }
@@ -1504,6 +1666,7 @@ function viewLog() {
     const d = fromKey(e.start.slice(0, 10)), days = Math.round((d - fromKey(today())) / 864e5);
     return `<div class="item"><span class="sp">${ic(e.sport)}</span><div class="mid"><div class="t">${esc(e.name || SPORTS[e.sport] || "אימון")}</div><div class="s">${e.cat.startsWith("RACE") ? "מרוץ · " : e.ours ? "הצעה · " : ""}${[e.km && `${n(e.km)} ק״מ`, e.min && hm(e.min)].filter(Boolean).join(" · ")}</div></div><div class="end"><b>${days === 0 ? "היום" : days === 1 ? "מחר" : `עוד ${days}`}</b>${days > 1 ? "ימים" : d.toLocaleDateString("he-IL", { weekday: "short" })}</div></div>`;
   }).join("")}</div>`;
+  h += shoesHTML();
   const groups = new Map(); for (const a of S.acts) { const k = dayKey(weekStart(a.date)); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); }
   const all = [...groups.entries()];
   h += all.slice(0, S.weeks).map(([k, list]) => { const s = fromKey(k), e = fromKey(addDays(k, 6));
@@ -1520,8 +1683,12 @@ async function pageWorkout(key) {
   const f = (l, v, u) => v ? `<div class="fact"><b class="num">${v}<small>${u || ""}</small></b>${l}</div>` : "";
   const facts = [f("מרחק", a.km && a.km.toFixed(2), "ק״מ"), f("זמן", a.min && fmtTime(a.min * 60)), f(a.sport === "B" ? "מהירות" : "קצב", a.pace, a.sport === "B" ? "קמ״ש" : ""), f("דופק ממוצע", a.hr), f("דופק מרבי", a.hrx), f("עומס", a.load != null && Math.round(a.load)),
     f("טיפוס", a.elev, "מ׳"), f("בקצב קל", a.z12 != null && a.z12 + "%"), f("קצב מתוקן שיפוע", a.gap), f("הספק", a.np, "W"), f("טמפרטורה", a.temp != null && a.temp + "°")].join("");
-  page(esc(a.name || SPORTS[a.sport]), `<div class="mut small" style="margin:-6px 4px 12px">${fmtDay(a.date)} · ${n(a.start.slice(11))}${a.cat ? ` · ${CAT[a.cat] || a.cat}` : ""}</div><div class="card" style="margin-top:0"><div class="facts">${facts}</div></div>${compareHTML(a)}<div id="curves"><div class="empty">טוען גרפים…</div></div>
+  page(esc(a.name || SPORTS[a.sport]), `<div class="mut small" style="margin:-6px 4px 12px">${fmtDay(a.date)} · ${n(a.start.slice(11))}${a.cat ? ` · ${CAT[a.cat] || a.cat}` : ""}</div><div class="card" style="margin-top:0"><div class="facts">${facts}</div></div>${shoePick(a)}${compareHTML(a)}<div id="curves"><div class="empty">טוען גרפים…</div></div>
     ${a.id ? `<a class="btn quiet" style="margin-top:16px" href="https://intervals.icu/activities/${esc(a.id)}" target="_blank" rel="noopener">פתיחה ב-Intervals ${ic("ext")}</a>` : ""}`, TABS.includes(S.tab) ? S.tab : "log");
+  $("shPick")?.addEventListener("click", async ev => { const b = ev.target.closest("[data-shoe]"); if (!b || b.getAttribute("aria-pressed") === "true") return;
+    if (!S.hasIv) { location.hash = "#/shoes"; return; }
+    $("shPick").querySelectorAll("button").forEach(x => { x.disabled = true; x.setAttribute("aria-pressed", x === b); });
+    try { await moveRun(key, b.dataset.shoe); toast("הריצה הועברה"); } catch (e) { toast(e.msg || "לא נשמר. כדאי לנסות שוב."); } $("shPick")?.querySelectorAll("button").forEach(x => { x.disabled = false; x.setAttribute("aria-pressed", x.dataset.shoe === shoeOf(key)?.id); }); });
   const st = (await loadStreams())[key], box = $("curves"); if (!box || !location.hash.includes(encodeURIComponent(key))) return;
   if (!st || !st.t) { box.innerHTML = ""; return; }
   drawCurves(a, st, 0, 0);
@@ -1577,7 +1744,7 @@ async function iv(path, method = "GET", body) {
   let r; try { r = await fetch(IV + path, { method, headers: { Authorization: "Basic " + btoa("API_KEY:" + key), ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined, credentials: "omit", referrerPolicy: "no-referrer" }); }
   catch { throw { msg: "אין חיבור ל-Intervals. כדאי לבדוק את האינטרנט ולנסות שוב." }; }
   if (r.status === 401 || r.status === 403) throw { need: true, msg: "Intervals לא קיבל את המפתח. צריך להדביק אותו שוב." };
-  if (!r.ok) throw { msg: `Intervals החזיר שגיאה ${r.status}. כדאי לנסות שוב בעוד דקה.` };
+  if (!r.ok) throw { status: r.status, msg: `Intervals החזיר שגיאה ${r.status}. כדאי לנסות שוב בעוד דקה.` };
   return r.status === 204 ? null : r.json().catch(() => null);
 }
 const heDur = s => s >= 3600 ? `${hhmm(s / 60)} שע׳` : s % 60 === 0 ? `${s / 60} דק׳` : s > 60 ? `${mmss(s)} דק׳` : `${s} שנ׳`;
@@ -1711,7 +1878,7 @@ function pagePhone() {
   page("נתונים מהאייפון", `<div class="card" style="margin-top:0"><div class="state ${a.stale ? "no" : "ok"}" style="margin-top:0">${ic(a.stale ? "warn" : "okc")}<span><b style="color:var(--ink)">${a.text}</b>${a.why ? "<br>" + a.why : ""}</span></div>
       <div class="state ${hOk ? "ok" : "no"}">${ic(hOk ? "okc" : "warn")}<span>${byMin ? "הנתונים מגיעים לפי דקות, כמו שצריך." : hOk ? "הנתונים מגיעים לפי שעות. עם <b>Group By Minute</b> זה מדויק יותר." : "<b style='color:var(--ink)'>עוד אין פירוט לפי דקות</b><br>בלי זה אי אפשר להשלים רק את הזמן בלי השעון. הסיבה הנפוצה: במילון, ליד <code>date</code>, יש תאריך קבוע ולא <b>Start Date</b> של Health Samples. ההסבר למטה."}</span></div>
       <button class="btn" data-phone style="margin-top:14px">${ic("phone")} למשוך עכשיו</button><div class="tiny mut" style="margin-top:8px">מריץ את קיצור הדרך, ומעדכן גם את Garmin. חוזרים לכאן, והמסך יתעדכן לבד.</div></div>
-    ${sec("הכלל", p("כשהשעון על היד, המספר רק ממנו. כשהוא לא על היד, רק הזמן הזה מושלם מהאייפון. השעון מודד דופק כל 2 דקות, ולכן חור של 20 דקות או יותר בדופק אומר שהוא לא היה על היד."))}
+    ${sec("הכלל", p("השעון קודם, תמיד. גם כשהוא בתיק הוא ממשיך לספור, ואז המספר נשאר שלו. האייפון משלים רק כשהשעון לא היה על היד <b>וגם</b> ספר פחות מהאייפון באותו זמן, ורק את ההפרש. חור של 20 דקות או יותר בדופק אומר שהשעון לא היה על היד."))}
     <div class="sec"><h2>צעדים, 7 ימים</h2></div><div class="card" style="padding-block:4px">${days.map(d => { const f = fuse(d, "steps"); if (!f) return ""; const [st, c] = ST[f.tag];
       return `<div class="x"><div class="top"><span>${fromKey(d).toLocaleDateString("he-IL", { weekday: "short", day: "numeric", month: "numeric" })} · <b class="num">${nf(f.v)}</b></span><span class="tag" style="--c:${c}"><i></i>${st}</span></div><div class="why" style="margin-top:4px">${f.why}</div></div>`; }).join("")}</div>
     ${sec("1. קיצור הדרך", p("באפליקציית <b>Shortcuts</b>, שלוש נקודות על קיצור הדרך. הפעולה של הצעדים צריכה להיראות כך:") + `<ol class="steps">${[

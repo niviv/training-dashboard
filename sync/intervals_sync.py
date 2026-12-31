@@ -17,6 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import envload  # noqa: E402
+import shoes  # noqa: E402
+import signs  # noqa: E402
 
 BASE = "https://intervals.icu/api/v1"
 USER_AGENT = "training-dashboard/1.0"  # Cloudflare blocks the default Python-urllib agent (error 1010)
@@ -191,6 +193,9 @@ def well_compact(w):
         v = w.get(src)
         if v is not None:
             out[dst] = round(float(v), nd) if nd else int(round(float(v)))
+    log = signs.parse_log(w.get("comments"))     # only the app's own line; other comments are not kept
+    if log is not None:
+        out["log"] = log
     if w.get("sleepSecs"):
         out["sleep"] = round(w["sleepSecs"] / 3600, 2)
     for s in w.get("sportInfo") or []:
@@ -332,6 +337,13 @@ def fetch_athlete(api_key=None, athlete=None):
     if isinstance(a.get("icu_garmin_upload_workouts"), bool):
         out["watch_upload"] = a["icu_garmin_upload_workouts"]
     return out
+
+
+def fetch_shoes(api_key=None, athlete=None):
+    """The pairs of shoes added in the app (sync/shoes.py)."""
+    api_key = api_key or envload.get("INTERVALS_API_KEY")
+    athlete = athlete or envload.get("INTERVALS_ATHLETE_ID")
+    return shoes.read(api_get(f"/athlete/{athlete}/gear", None, api_key))
 
 
 def fetch_streams(activity_id, api_key=None):

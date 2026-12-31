@@ -137,35 +137,71 @@ def week_totals(acts, start, end):
     return out
 
 
+def week_mean(data, field, backup, start, end):
+    """Average of a daily number over [start, end), or None with fewer than 3 days."""
+    g, w, out = data.get("garmin") or {}, data.get("well") or {}, []
+    for i in range((end - start).days):
+        d = (start + timedelta(days=i)).isoformat()
+        v = g.get(d, {}).get(field)
+        v = w.get(d, {}).get(backup) if v is None else v
+        if v is not None:
+            out.append(v)
+    return sum(out) / len(out) if len(out) >= 3 else None
+
+
+def change(now, before, fmt=lambda x: str(round(x)), least=1):
+    """" (+4)" when there is something to compare with and it really moved."""
+    return "" if now is None or before is None or abs(now - before) < least else f" ({'+' if now > before else '−'}{fmt(abs(now - before))})"
+
+
 def weekly_message(data, today_date):
     """Sunday morning: the week that just ended (Sunday-Saturday) vs the one before."""
-    end = today_date
-    start = end - timedelta(days=7)
-    cur = week_totals(data.get("acts", {}), start, end)
-    prev = week_totals(data.get("acts", {}), start - timedelta(days=7), start)
-    parts = [f"{cur['n']} אימונים", _hm(cur["min"]) if cur["min"] else "0 דק׳"]
-    if cur["km"]:
-        parts.append(f"{cur['km']:.1f} ק״מ")
-    parts.append(f"עומס {round(cur['load'])}" + (f" ({'+' if cur['load'] >= prev['load'] else '−'}{abs(round(cur['load'] - prev['load']))} מהשבוע הקודם)" if prev["n"] else ""))
-    rs = [r["score"] for d, r in (data.get("readiness") or {}).items() if start.isoformat() <= d < end.isoformat()]
-    if rs:
-        parts.append(f"מוכנות ממוצעת {round(sum(rs) / len(rs))}")
-    return {"title": "סיכום שבועי", "body": " · ".join(parts), "url": f"{SITE_URL}#/log", "tag": "weekly"}
+    end, start = today_date, today_date - timedelta(days=7)
+    prev_start = start - timedelta(days=7)
+    cur, prev = week_totals(data.get("acts", {}), start, end), week_totals(data.get("acts", {}), prev_start, start)
+    parts = []
+    if cur["n"]:
+        parts.append(("אימון אחד" if cur["n"] == 1 else f"{cur['n']} אימונים") + f", {_hm(cur['min'])}")
+        if cur["km"]:
+            parts.append(f"{cur['km']:.1f} ק״מ" + change(cur["km"], prev["km"] if prev["n"] else None, lambda x: f"{x:.1f}"))
+    else:
+        parts.append("שבוע בלי אימונים")
+    hm = lambda h: f"{int(round(h * 60)) // 60}:{int(round(h * 60)) % 60:02d}"
+    for name, field, backup, fmt, least in (("שינה", "sleep_h", "sleep", hm, 1 / 6), ("דופק במנוחה", "rhr", "rhr", lambda x: str(round(x)), 1), ("HRV", "hrv", "hrv", lambda x: str(round(x)), 2)):
+        v = week_mean(data, field, backup, start, end)
+        if v is not None:
+            parts.append(f"{name} {fmt(v)}" + change(v, week_mean(data, field, backup, prev_start, start), fmt, least))
+    return {"title": "השבוע שלך", "body": " · ".join(parts), "url": f"{SITE_URL}#/week", "tag": "weekly"}
+
+
+SIGN_NAME = {"rhr": "דופק במנוחה", "hrv": "HRV", "resp": "נשימות בשינה"}
+
+
+def signs_message(odd):
+    nums = ", ".join(f"{SIGN_NAME[k]} {v} (בדרך כלל {base})" for k, (v, base) in odd["off"].items())
+    return {"title": f"{'שני' if odd['nights'] == 2 else odd['nights']} לילות לא רגילים ברצף",
+            "body": f"{nums}. זה קורה אחרי עומס, לילה קצר או אלכוהול, ולפעמים לפני מחלה. כדאי יום קל, ולפי ההרגשה.",
+            "url": f"{SITE_URL}#/ready", "tag": "alert-signs"}
 
 
 def alerts(data, state, today, status):
-    """Load spike, a 3-day HRV dip, and a source whose key stopped working. Each at most once per window."""
+    """Load spike, several unusual nights in a row, and a source whose key stopped working. Each at most once per window."""
     out = []
     ready = data.get("readiness") or {}
     r = ready.get(today) or {}
     load = (r.get("factors") or {}).get("load") or {}
-    if load.get("acwr", 0) >= 1.5 and state.get("alert_load") != today:
+    if load.get("acwr", 0) >= 1.5 and not data.get("rest") and state.get("alert_load") != today:
         out.append(("alert_load", {"title": "עומס חריג", "body": f"העומס של השבוע גבוה פי {load['acwr']} מהממוצע שלך. סיכון לפציעה עולה: כדאי יום קל או מנוחה.", "url": f"{SITE_URL}#/ready", "tag": "alert-load"}))
-    days3 = [(datetime.fromisoformat(today) - timedelta(days=i)).date().isoformat() for i in range(3)]
-    hrv3 = [((ready.get(d) or {}).get("factors") or {}).get("hrv", {}).get("v") for d in days3]
-    last_hrv_alert = state.get("alert_hrv", "")
-    if all(v is not None and v < 50 for v in hrv3) and (not last_hrv_alert or last_hrv_alert < days3[-1]):
-        out.append(("alert_hrv", {"title": "HRV נמוך כבר 3 ימים", "body": "ה-HRV מתחת לטווח הרגיל שלך שלושה לילות ברצף. סימן לעייפות, מחלה מתקרבת או סטרס: כדאי להוריד עומס עד שיחזור.", "url": f"{SITE_URL}#/trends", "tag": "alert-hrv"}))
+    odd, last = data.get("signs"), state.get("alert_signs", "")
+    three_ago = (datetime.fromisoformat(today) - timedelta(days=3)).date().isoformat()
+    if odd and not data.get("rest") and last <= three_ago:
+        out.append(("alert_signs", signs_message(odd)))
+    for s in data.get("shoes") or []:                    # twice per pair: getting close, and there
+        level = 2 if s["km"] >= s["max"] else 1 if s["km"] >= 0.9 * s["max"] else 0
+        key = "alert_shoe_" + _h(s["id"])
+        if level > int(state.get(key, 0) or 0) and not s.get("end"):
+            out.append((key, {"title": f"{s['name']}: {round(s['km'])} ק״מ", "url": f"{SITE_URL}#/shoes", "tag": key,
+                              "body": "הגיעו ליעד שקבעת. כדאי לבדוק את הסוליה ולחשוב על זוג חדש." if level == 2 else f"מתקרבות ל-{round(s['max'])} ק״מ שקבעת."}))
     for src, name in (("garmin", "Garmin"), ("intervals", "Intervals")):
         s = (status.get("sources") or {}).get(src) or {}
         err = str(s.get("error", ""))
@@ -213,7 +249,7 @@ def decide(data, state, now_utc, status=None):
     if now.hour in MORNING_HOURS:
         for key, msg in alerts(data, state, today, status or {}):
             msgs.append((key, msg))
-            state[key] = today
+            state[key] = 2 if key.startswith("alert_shoe_") and "הגיעו" in msg["body"] else 1 if key.startswith("alert_shoe_") else today
 
     state["acts"] = sorted(seen)
     return msgs, state
